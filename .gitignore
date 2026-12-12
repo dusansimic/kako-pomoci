@@ -24,3 +24,6 @@ blob-report/
 .DS_Store
 mise.local.toml
 .mise.local.toml
+
+# agent worktrees
+.claude/worktrees/
