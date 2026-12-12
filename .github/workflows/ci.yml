@@ -28,9 +28,22 @@ jobs:
           experimental: true
       - name: Generated code is current
         run: mise run gen:check
+      - name: Check base branch has a buf module
+        id: base
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if git cat-file -e "${BASE_SHA}:buf.yaml" 2>/dev/null; then
+            echo "has_module=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_module=false" >> "$GITHUB_OUTPUT"
+          fi
       - uses: bufbuild/buf-action@v1
         with:
           push: false
+          # No breaking check until the base branch has protos to compare against.
+          breaking: ${{ github.event_name == 'pull_request' && steps.base.outputs.has_module == 'true' }}
       - uses: golangci/golangci-lint-action@v9
         with:
           install-mode: none
