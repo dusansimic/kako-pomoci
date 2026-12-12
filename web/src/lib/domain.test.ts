@@ -6,7 +6,7 @@ import {
   SiteStatus,
 } from "@/gen/kakopomoci/v1/common_pb"
 
-import { srLatn } from "./i18n"
+import { srLatn } from "./i18n-all"
 import {
   comparePriority,
   locationKindInfo,

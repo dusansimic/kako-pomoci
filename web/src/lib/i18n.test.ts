@@ -4,8 +4,8 @@ import {
   buildCyrillicResources,
   createI18n,
   latToCyrKeepingPlaceholders,
-  srLatn,
 } from "./i18n"
+import { srLatn } from "./i18n-all"
 
 describe("latToCyrKeepingPlaceholders", () => {
   it("keeps {{interpolation}} placeholders", () => {

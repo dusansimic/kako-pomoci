@@ -4,10 +4,7 @@ import { initReactI18next } from "react-i18next"
 import { latToCyr, type Script } from "@/lib/translit"
 import { usePrefs } from "@/stores/prefs"
 
-import auth from "@/locales/sr-Latn/auth.json"
-import admin from "@/locales/sr-Latn/admin.json"
 import common from "@/locales/sr-Latn/common.json"
-import panel from "@/locales/sr-Latn/panel.json"
 import publicNs from "@/locales/sr-Latn/public.json"
 import cyrOverrides from "@/locales/sr-Cyrl.overrides.json"
 
@@ -19,14 +16,18 @@ export const namespaces = [
   "auth",
 ] as const
 
+export type Namespace = (typeof namespaces)[number]
+
 type Json = { [key: string]: Json | string }
 
-export const srLatn: Record<string, Json> = {
-  common,
-  public: publicNs,
-  panel,
-  admin,
-  auth,
+/** Namespaces of the public pages. They are bundled with the entry chunk. */
+const eager: Record<string, Json> = { common, public: publicNs }
+
+/** Other namespaces (panel, admin, auth) load on demand, so public pages do not pay for them. */
+const lazyLoaders: Record<string, () => Promise<{ default: Json }>> = {
+  panel: () => import("@/locales/sr-Latn/panel.json"),
+  admin: () => import("@/locales/sr-Latn/admin.json"),
+  auth: () => import("@/locales/sr-Latn/auth.json"),
 }
 
 // Parts of a string that must not be transliterated: {{interpolation}}, $t(nesting)
@@ -76,15 +77,41 @@ export function buildCyrillicResources(
   return out
 }
 
-export function createI18n(initial: Script = "sr-Latn"): I18n {
-  const instance = i18next.createInstance()
-  const resources: Resource = {
-    "sr-Latn": srLatn,
+function bundles(latin: Record<string, Json>): Resource {
+  return {
+    "sr-Latn": latin,
     "sr-Cyrl": buildCyrillicResources(
-      srLatn,
+      latin,
       cyrOverrides as Record<string, Json>
     ),
   }
+}
+
+/**
+ * loadNamespaces makes sure the namespaces are loaded for both scripts. Panel, admin and
+ * auth routes call it before they render. Cyrillic is generated from the Latin text.
+ */
+export async function loadNamespaces(
+  instance: I18n,
+  names: readonly string[]
+): Promise<void> {
+  const missing = names.filter(
+    (ns) => lazyLoaders[ns] && !instance.hasResourceBundle("sr-Latn", ns)
+  )
+  await Promise.all(
+    missing.map(async (ns) => {
+      const latin = (await lazyLoaders[ns]()).default
+      const all = bundles({ [ns]: latin })
+      for (const [lng, tree] of Object.entries(all)) {
+        instance.addResourceBundle(lng, ns, tree[ns], true, true)
+      }
+    })
+  )
+}
+
+export function createI18n(initial: Script = "sr-Latn"): I18n {
+  const instance = i18next.createInstance()
+  const resources = bundles(eager)
   void instance.use(initReactI18next).init({
     resources,
     lng: initial,

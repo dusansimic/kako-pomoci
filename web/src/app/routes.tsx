@@ -1,14 +1,20 @@
 import type { RouteObject } from "react-router"
 
-import { AdminGuard } from "@/features/auth/admin-guard"
-import {
-  PANEL_ROUTE_ID,
-  requireUser,
-  type AppContext,
-} from "@/features/auth/api"
+import type { AppContext } from "@/features/auth/api"
+import { PANEL_ROUTE_ID } from "@/features/auth/paths"
+import { i18n, loadNamespaces } from "@/lib/i18n"
 import { PublicLayout } from "@/layouts/public-layout"
 import { LoadingScreen } from "@/pages/loading-screen"
 import { NotFoundPage, RouteError } from "@/pages/status-pages"
+
+/** withNamespaces runs `load` together with the loading of i18n namespaces. */
+async function withNamespaces<T>(
+  names: string[],
+  load: () => Promise<T>
+): Promise<T> {
+  const [result] = await Promise.all([load(), loadNamespaces(i18n, names)])
+  return result
+}
 
 /** buildRoutes returns the route table (data mode). All routes of the app are listed here. */
 export function buildRoutes(ctx: AppContext): RouteObject[] {
@@ -63,8 +69,12 @@ export function buildRoutes(ctx: AppContext): RouteObject[] {
             {
               path: "prijava",
               lazy: async () => ({
-                Component: (await import("@/features/auth/login-page"))
-                  .LoginPage,
+                Component: (
+                  await withNamespaces(
+                    ["auth"],
+                    () => import("@/features/auth/login-page")
+                  )
+                ).LoginPage,
               }),
             },
             { path: "*", Component: NotFoundPage },
@@ -74,9 +84,16 @@ export function buildRoutes(ctx: AppContext): RouteObject[] {
         {
           id: PANEL_ROUTE_ID,
           path: "panel",
-          loader: ({ request }) => requireUser(ctx, request),
+          // Loaded on demand: the generated protobuf code stays out of the entry chunk.
+          loader: async ({ request }) =>
+            (await import("@/features/auth/api")).requireUser(ctx, request),
           lazy: async () => ({
-            Component: (await import("@/layouts/panel-layout")).PanelLayout,
+            Component: (
+              await withNamespaces(
+                ["panel", "auth"],
+                () => import("@/layouts/panel-layout")
+              )
+            ).PanelLayout,
           }),
           children: [
             {
@@ -164,7 +181,14 @@ export function buildRoutes(ctx: AppContext): RouteObject[] {
                 },
                 {
                   path: "admin",
-                  Component: AdminGuard,
+                  lazy: async () => ({
+                    Component: (
+                      await withNamespaces(
+                        ["admin"],
+                        () => import("@/features/auth/admin-guard")
+                      )
+                    ).AdminGuard,
+                  }),
                   children: [
                     {
                       path: "korisnici",

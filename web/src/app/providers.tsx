@@ -1,14 +1,17 @@
 import type { Transport } from "@connectrpc/connect"
 import { TransportProvider } from "@connectrpc/connect-query"
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query"
-import type { ReactNode } from "react"
+import { lazy, Suspense, type ReactNode } from "react"
 import { I18nextProvider } from "react-i18next"
 import type { i18n as I18n } from "i18next"
 
 import { ThemeProvider } from "@/components/theme-provider"
-import { Toaster } from "@/components/ui/sonner"
-import { TooltipProvider } from "@/components/ui/tooltip"
 import { i18n as defaultI18n } from "@/lib/i18n"
+
+// The toaster (sonner) is only needed once a toast shows. Load it after first paint.
+const Toaster = lazy(() =>
+  import("@/components/ui/sonner").then((m) => ({ default: m.Toaster }))
+)
 
 type Props = {
   transport: Transport
@@ -29,10 +32,10 @@ export function Providers({
       <I18nextProvider i18n={i18n}>
         <TransportProvider transport={transport}>
           <QueryClientProvider client={queryClient}>
-            <TooltipProvider>
-              {children}
+            {children}
+            <Suspense fallback={null}>
               <Toaster richColors closeButton />
-            </TooltipProvider>
+            </Suspense>
           </QueryClientProvider>
         </TransportProvider>
       </I18nextProvider>
