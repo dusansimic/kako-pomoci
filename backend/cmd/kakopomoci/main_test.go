@@ -1,6 +1,32 @@
 package main
 
-import "testing"
+import (
+	"io"
+	"log/slog"
+	"testing"
+
+	"github.com/dusansimic/kako-pomoci/backend/internal/webui"
+)
+
+func TestSPAHandlerMode(t *testing.T) {
+	t.Parallel()
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+
+	// Auto mode serves only a real web build, not the committed placeholder.
+	_, isReal := webui.Embedded()
+	if h, err := spaHandler("", log); err != nil || (h != nil) != isReal {
+		t.Errorf("auto: handler=%v err=%v, real build=%v", h, err, isReal)
+	}
+	if h, err := spaHandler("false", log); err != nil || h != nil {
+		t.Errorf("false: handler=%v err=%v, want nil, nil", h, err)
+	}
+	if h, err := spaHandler("true", log); err != nil || h == nil {
+		t.Errorf("true: handler=%v err=%v, want a handler", h, err)
+	}
+	if _, err := spaHandler("maybe", log); err == nil {
+		t.Error("invalid mode must fail")
+	}
+}
 
 func TestAPIPort(t *testing.T) {
 	t.Setenv("API_PORT", "")

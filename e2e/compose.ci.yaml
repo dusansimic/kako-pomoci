@@ -1,0 +1,10 @@
+# Override for the e2e stack. Use together with deploy/compose.yaml:
+#   docker compose -p kako-pomoci-e2e -f deploy/compose.yaml -f e2e/compose.ci.yaml --env-file e2e/.env.ci up -d --wait
+services:
+  app:
+    image: kako-pomoci:ci
+    pull_policy: never
+    ports: ["127.0.0.1:8080:8080"]
+    environment:
+      COOKIE_SECURE: "false"
+      PUBLIC_BASE_URL: http://localhost:8080
