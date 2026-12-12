@@ -8,12 +8,7 @@ import {
 } from "@/features/auth/api"
 import { PublicLayout } from "@/layouts/public-layout"
 import { LoadingScreen } from "@/pages/loading-screen"
-import { PlaceholderPage } from "@/pages/placeholder-page"
 import { NotFoundPage, RouteError } from "@/pages/status-pages"
-
-function placeholder(titleKey: string): Pick<RouteObject, "element"> {
-  return { element: <PlaceholderPage titleKey={titleKey} /> }
-}
 
 /** buildRoutes returns the route table (data mode). All routes of the app are listed here. */
 export function buildRoutes(ctx: AppContext): RouteObject[] {
