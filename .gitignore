@@ -1,0 +1,26 @@
+# dependencies and build output
+node_modules/
+dist/
+coverage/
+coverage.out
+tmp/
+*.log
+
+# env and secrets
+.env
+.env.*
+!.env.example
+deploy/.env
+!deploy/.env.example
+
+# test output
+playwright-report/
+test-results/
+blob-report/
+
+# editors and OS
+.idea/
+.vscode/
+.DS_Store
+mise.local.toml
+.mise.local.toml
