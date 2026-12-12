@@ -4,13 +4,14 @@
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import { file_kakopomoci_v1_options } from "./options_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file kakopomoci/v1/meta.proto.
  */
 export const file_kakopomoci_v1_meta: GenFile = /*@__PURE__*/
-  fileDesc("ChhrYWtvcG9tb2NpL3YxL21ldGEucHJvdG8SDWtha29wb21vY2kudjEiEwoRR2V0VmVyc2lvblJlcXVlc3QiJQoSR2V0VmVyc2lvblJlc3BvbnNlEg8KB3ZlcnNpb24YASABKAkyZQoLTWV0YVNlcnZpY2USVgoKR2V0VmVyc2lvbhIgLmtha29wb21vY2kudjEuR2V0VmVyc2lvblJlcXVlc3QaIS5rYWtvcG9tb2NpLnYxLkdldFZlcnNpb25SZXNwb25zZSIDkAIBQr0BChFjb20ua2Frb3BvbW9jaS52MUIJTWV0YVByb3RvUAFaSGdpdGh1Yi5jb20vZHVzYW5zaW1pYy9rYWtvLXBvbW9jaS9iYWNrZW5kL2dlbi9rYWtvcG9tb2NpL3YxO2tha29wb21vY2l2MaICA0tYWKoCDUtha29wb21vY2kuVjHKAg1LYWtvcG9tb2NpXFYx4gIZS2Frb3BvbW9jaVxWMVxHUEJNZXRhZGF0YeoCDktha29wb21vY2k6OlYxYgZwcm90bzM");
+  fileDesc("ChhrYWtvcG9tb2NpL3YxL21ldGEucHJvdG8SDWtha29wb21vY2kudjEiEwoRR2V0VmVyc2lvblJlcXVlc3QiJQoSR2V0VmVyc2lvblJlc3BvbnNlEg8KB3ZlcnNpb24YASABKAkyaQoLTWV0YVNlcnZpY2USWgoKR2V0VmVyc2lvbhIgLmtha29wb21vY2kudjEuR2V0VmVyc2lvblJlcXVlc3QaIS5rYWtvcG9tb2NpLnYxLkdldFZlcnNpb25SZXNwb25zZSIHkAIBiLUYAUK9AQoRY29tLmtha29wb21vY2kudjFCCU1ldGFQcm90b1ABWkhnaXRodWIuY29tL2R1c2Fuc2ltaWMva2Frby1wb21vY2kvYmFja2VuZC9nZW4va2Frb3BvbW9jaS92MTtrYWtvcG9tb2NpdjGiAgNLWFiqAg1LYWtvcG9tb2NpLlYxygINS2Frb3BvbW9jaVxWMeICGUtha29wb21vY2lcVjFcR1BCTWV0YWRhdGHqAg5LYWtvcG9tb2NpOjpWMWIGcHJvdG8z", [file_kakopomoci_v1_options]);
 
 /**
  * @generated from message kakopomoci.v1.GetVersionRequest
@@ -30,6 +31,8 @@ export const GetVersionRequestSchema: GenMessage<GetVersionRequest> = /*@__PURE_
  */
 export type GetVersionResponse = Message<"kakopomoci.v1.GetVersionResponse"> & {
   /**
+   * version is the build version string.
+   *
    * @generated from field: string version = 1;
    */
   version: string;
@@ -43,8 +46,7 @@ export const GetVersionResponseSchema: GenMessage<GetVersionResponse> = /*@__PUR
   messageDesc(file_kakopomoci_v1_meta, 1);
 
 /**
- * MetaService exposes build information. It is a placeholder that keeps the
- * code generation pipeline working until the real services are added.
+ * MetaService exposes build information.
  *
  * @generated from service kakopomoci.v1.MetaService
  */

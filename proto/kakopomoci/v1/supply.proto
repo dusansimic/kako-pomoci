@@ -1,0 +1,377 @@
+syntax = "proto3";
+
+package kakopomoci.v1;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
+import "kakopomoci/v1/common.proto";
+import "kakopomoci/v1/options.proto";
+
+// SupplyService manages the supply catalog, supply requests and the stock ledger. Panel only.
+// Quantities are decimal strings with at most two decimals.
+service SupplyService {
+  // ListCategories returns all supply categories.
+  rpc ListCategories(ListCategoriesRequest) returns (ListCategoriesResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_COORDINATOR;
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // ListItems searches the supply catalog by name.
+  rpc ListItems(ListItemsRequest) returns (ListItemsResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_COORDINATOR;
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // CreateItem adds an item to the catalog.
+  rpc CreateItem(CreateItemRequest) returns (CreateItemResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_COORDINATOR;
+  }
+
+  // UpdateItem renames an item or changes its unit or category.
+  rpc UpdateItem(UpdateItemRequest) returns (UpdateItemResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_COORDINATOR;
+  }
+
+  // MergeItems moves all data of the source item to the target item and archives the source. Admin only.
+  rpc MergeItems(MergeItemsRequest) returns (MergeItemsResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_ADMIN;
+  }
+
+  // ArchiveItem hides an item from new use. Admin only.
+  rpc ArchiveItem(ArchiveItemRequest) returns (ArchiveItemResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_ADMIN;
+  }
+
+  // ListRequests returns supply requests of an emergency, with filters and cursor pagination.
+  rpc ListRequests(ListRequestsRequest) returns (ListRequestsResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_COORDINATOR;
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // CreateRequest adds a supply request. Only one open request can exist for one site and item.
+  rpc CreateRequest(CreateRequestRequest) returns (CreateRequestResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_COORDINATOR;
+  }
+
+  // UpdateRequest changes quantity, priority and public note of a request.
+  rpc UpdateRequest(UpdateRequestRequest) returns (UpdateRequestResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_COORDINATOR;
+  }
+
+  // SetRequestStatus opens, fulfills or cancels a request.
+  rpc SetRequestStatus(SetRequestStatusRequest) returns (SetRequestStatusResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_COORDINATOR;
+  }
+
+  // RecordMovement writes one ledger row: donation in, distribution out or adjustment.
+  rpc RecordMovement(RecordMovementRequest) returns (RecordMovementResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_COORDINATOR;
+  }
+
+  // Transfer moves stock between two sites. It writes two ledger rows in one transaction.
+  rpc Transfer(TransferRequest) returns (TransferResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_COORDINATOR;
+  }
+
+  // ListMovements returns ledger rows, newest first, with cursor pagination.
+  rpc ListMovements(ListMovementsRequest) returns (ListMovementsResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_COORDINATOR;
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // GetStock returns the stock per site and item.
+  rpc GetStock(GetStockRequest) returns (GetStockResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_COORDINATOR;
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message ListCategoriesRequest {}
+
+message ListCategoriesResponse {
+  repeated SupplyCategory categories = 1;
+}
+
+message ListItemsRequest {
+  // query matches the item name, ignoring case and accents. Empty means no filter.
+  string query = 1 [(buf.validate.field).string.max_len = 100];
+  optional string category_id = 2 [(buf.validate.field).string.uuid = true];
+  bool include_archived = 3;
+  // limit is the maximum number of items. Default is 50.
+  optional int32 limit = 4 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 200
+  }];
+}
+
+message ListItemsResponse {
+  repeated SupplyItem items = 1;
+}
+
+message CreateItemRequest {
+  string category_id = 1 [(buf.validate.field).string.uuid = true];
+  string name = 2 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 200
+  }];
+  // unit is for example "kom", "l", "kg", "pak".
+  string unit = 3 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 20
+  }];
+}
+
+message CreateItemResponse {
+  SupplyItem item = 1;
+}
+
+message UpdateItemRequest {
+  string id = 1 [(buf.validate.field).string.uuid = true];
+  string category_id = 2 [(buf.validate.field).string.uuid = true];
+  string name = 3 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 200
+  }];
+  string unit = 4 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 20
+  }];
+}
+
+message UpdateItemResponse {
+  SupplyItem item = 1;
+}
+
+message MergeItemsRequest {
+  // source_item_id is archived after the merge.
+  string source_item_id = 1 [(buf.validate.field).string.uuid = true];
+  string target_item_id = 2 [(buf.validate.field).string.uuid = true];
+
+  option (buf.validate.message).cel = {
+    id: "different_items"
+    message: "source and target must differ"
+    expression: "this.source_item_id != this.target_item_id"
+  };
+}
+
+message MergeItemsResponse {
+  // target is the item that remains.
+  SupplyItem target = 1;
+}
+
+message ArchiveItemRequest {
+  string id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message ArchiveItemResponse {
+  SupplyItem item = 1;
+}
+
+message ListRequestsRequest {
+  string emergency_id = 1 [(buf.validate.field).string.uuid = true];
+  optional string location_id = 2 [(buf.validate.field).string.uuid = true];
+  optional string item_id = 3 [(buf.validate.field).string.uuid = true];
+  // priorities filters by priority. Empty means all.
+  repeated Priority priorities = 4 [(buf.validate.field).repeated = {
+    max_items: 4
+    unique: true
+    items: {
+      enum: {
+        defined_only: true
+        not_in: [0]
+      }
+    }
+  }];
+  // statuses filters by status. Empty means all.
+  repeated RequestStatus statuses = 5 [(buf.validate.field).repeated = {
+    max_items: 3
+    unique: true
+    items: {
+      enum: {
+        defined_only: true
+        not_in: [0]
+      }
+    }
+  }];
+  int32 page_size = 6 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 200
+  }];
+  string page_token = 7 [(buf.validate.field).string.max_len = 512];
+}
+
+message ListRequestsResponse {
+  repeated SupplyRequest requests = 1;
+  // next_page_token is empty on the last page.
+  string next_page_token = 2;
+}
+
+message CreateRequestRequest {
+  string emergency_id = 1 [(buf.validate.field).string.uuid = true];
+  string location_id = 2 [(buf.validate.field).string.uuid = true];
+  string item_id = 3 [(buf.validate.field).string.uuid = true];
+  // quantity_needed is a positive decimal. Unset means "any amount".
+  optional string quantity_needed = 4 [
+    (buf.validate.field).string.pattern = "^[0-9]{1,10}(\\.[0-9]{1,2})?$",
+    (buf.validate.field).cel = {
+      id: "quantity_positive"
+      message: "quantity must be greater than zero"
+      expression: "!this.matches('^0+(\\\\.0+)?$')"
+    }
+  ];
+  Priority priority = 5 [(buf.validate.field).enum = {
+    defined_only: true
+    not_in: [0]
+  }];
+  string public_note = 6 [(buf.validate.field).string.max_len = 1000];
+}
+
+message CreateRequestResponse {
+  SupplyRequest request = 1;
+}
+
+message UpdateRequestRequest {
+  string id = 1 [(buf.validate.field).string.uuid = true];
+  // quantity_needed is a positive decimal. Unset means "any amount".
+  optional string quantity_needed = 2 [
+    (buf.validate.field).string.pattern = "^[0-9]{1,10}(\\.[0-9]{1,2})?$",
+    (buf.validate.field).cel = {
+      id: "quantity_positive"
+      message: "quantity must be greater than zero"
+      expression: "!this.matches('^0+(\\\\.0+)?$')"
+    }
+  ];
+  Priority priority = 3 [(buf.validate.field).enum = {
+    defined_only: true
+    not_in: [0]
+  }];
+  string public_note = 4 [(buf.validate.field).string.max_len = 1000];
+}
+
+message UpdateRequestResponse {
+  SupplyRequest request = 1;
+}
+
+message SetRequestStatusRequest {
+  string id = 1 [(buf.validate.field).string.uuid = true];
+  RequestStatus status = 2 [(buf.validate.field).enum = {
+    defined_only: true
+    not_in: [0]
+  }];
+}
+
+message SetRequestStatusResponse {
+  SupplyRequest request = 1;
+}
+
+message RecordMovementRequest {
+  string emergency_id = 1 [(buf.validate.field).string.uuid = true];
+  string location_id = 2 [(buf.validate.field).string.uuid = true];
+  string item_id = 3 [(buf.validate.field).string.uuid = true];
+  // kind is DONATION_IN, DISTRIBUTION_OUT or ADJUSTMENT. Transfers use the Transfer RPC.
+  MovementKind kind = 4 [(buf.validate.field).enum = {
+    in: [
+      1,
+      3,
+      5
+    ]
+  }];
+  // quantity is a decimal. For DONATION_IN and DISTRIBUTION_OUT it is a positive amount;
+  // the server sets the sign. For ADJUSTMENT it is signed and not zero.
+  string quantity = 5 [
+    (buf.validate.field).string.pattern = "^-?[0-9]{1,10}(\\.[0-9]{1,2})?$",
+    (buf.validate.field).cel = {
+      id: "quantity_not_zero"
+      message: "quantity must not be zero"
+      expression: "!this.matches('^-?0+(\\\\.0+)?$')"
+    }
+  ];
+  // occurred_at defaults to the server time.
+  google.protobuf.Timestamp occurred_at = 6;
+  // donor_name is for DONATION_IN. It is optional.
+  string donor_name = 7 [(buf.validate.field).string.max_len = 200];
+  // recipient is for DISTRIBUTION_OUT. It is optional.
+  string recipient = 8 [(buf.validate.field).string.max_len = 200];
+  string note = 9 [(buf.validate.field).string.max_len = 1000];
+
+  option (buf.validate.message).cel = {
+    id: "sign_by_kind"
+    message: "only ADJUSTMENT can have a negative quantity"
+    expression: "this.kind == 5 || !this.quantity.startsWith('-')"
+  };
+}
+
+message RecordMovementResponse {
+  StockMovement movement = 1;
+}
+
+message TransferRequest {
+  string emergency_id = 1 [(buf.validate.field).string.uuid = true];
+  string from_location_id = 2 [(buf.validate.field).string.uuid = true];
+  string to_location_id = 3 [(buf.validate.field).string.uuid = true];
+  string item_id = 4 [(buf.validate.field).string.uuid = true];
+  // quantity is a positive decimal.
+  string quantity = 5 [
+    (buf.validate.field).string.pattern = "^[0-9]{1,10}(\\.[0-9]{1,2})?$",
+    (buf.validate.field).cel = {
+      id: "quantity_positive"
+      message: "quantity must be greater than zero"
+      expression: "!this.matches('^0+(\\\\.0+)?$')"
+    }
+  ];
+  // occurred_at defaults to the server time.
+  google.protobuf.Timestamp occurred_at = 6;
+  string note = 7 [(buf.validate.field).string.max_len = 1000];
+
+  option (buf.validate.message).cel = {
+    id: "different_sites"
+    message: "from and to must differ"
+    expression: "this.from_location_id != this.to_location_id"
+  };
+}
+
+message TransferResponse {
+  // transfer_group_id links the two rows.
+  string transfer_group_id = 1;
+  StockMovement out = 2;
+  StockMovement in = 3;
+}
+
+message ListMovementsRequest {
+  string emergency_id = 1 [(buf.validate.field).string.uuid = true];
+  optional string location_id = 2 [(buf.validate.field).string.uuid = true];
+  optional string item_id = 3 [(buf.validate.field).string.uuid = true];
+  // kinds filters by movement kind. Empty means all.
+  repeated MovementKind kinds = 4 [(buf.validate.field).repeated = {
+    max_items: 5
+    unique: true
+    items: {
+      enum: {
+        defined_only: true
+        not_in: [0]
+      }
+    }
+  }];
+  int32 page_size = 5 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 200
+  }];
+  string page_token = 6 [(buf.validate.field).string.max_len = 512];
+}
+
+message ListMovementsResponse {
+  repeated StockMovement movements = 1;
+  // next_page_token is empty on the last page.
+  string next_page_token = 2;
+}
+
+message GetStockRequest {
+  string emergency_id = 1 [(buf.validate.field).string.uuid = true];
+  // location_id limits the result to one site. Unset means all sites.
+  optional string location_id = 2 [(buf.validate.field).string.uuid = true];
+}
+
+message GetStockResponse {
+  // lines have one entry per site and item with a non-zero stock or any movement.
+  repeated StockLine lines = 1;
+}

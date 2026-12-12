@@ -1,0 +1,147 @@
+syntax = "proto3";
+
+package kakopomoci.v1;
+
+import "buf/validate/validate.proto";
+import "kakopomoci/v1/common.proto";
+import "kakopomoci/v1/options.proto";
+
+// LocationService manages the location catalog. Panel only.
+service LocationService {
+  // List returns locations, filtered by name and kind, with cursor pagination.
+  rpc List(LocationServiceListRequest) returns (LocationServiceListResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_COORDINATOR;
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // Get returns one location.
+  rpc Get(LocationServiceGetRequest) returns (LocationServiceGetResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_COORDINATOR;
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // Create adds a location.
+  rpc Create(LocationServiceCreateRequest) returns (LocationServiceCreateResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_COORDINATOR;
+  }
+
+  // Update replaces the editable fields of a location.
+  rpc Update(LocationServiceUpdateRequest) returns (LocationServiceUpdateResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_COORDINATOR;
+  }
+
+  // Archive hides a location from new use. Data is kept.
+  rpc Archive(ArchiveRequest) returns (ArchiveResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_COORDINATOR;
+  }
+
+  // Restore reverses Archive.
+  rpc Restore(RestoreRequest) returns (RestoreResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_COORDINATOR;
+  }
+}
+
+// LocationInput holds the editable fields of a location.
+message LocationInput {
+  string name = 1 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 200
+  }];
+  LocationKind kind = 2 [(buf.validate.field).enum = {
+    defined_only: true
+    not_in: [0]
+  }];
+  string address = 3 [(buf.validate.field).string.max_len = 300];
+  string city = 4 [(buf.validate.field).string.max_len = 100];
+  LatLng position = 5 [(buf.validate.field).required = true];
+  string phone = 6 [(buf.validate.field).string.max_len = 50];
+  // email is empty or a valid address.
+  string email = 7 [(buf.validate.field).string.max_len = 254];
+  // website is empty or an http(s) URL.
+  string website = 8 [(buf.validate.field).string.max_len = 500];
+  // opening_hours is free text.
+  string opening_hours = 9 [(buf.validate.field).string.max_len = 500];
+  string description = 10 [(buf.validate.field).string.max_len = 5000];
+  // is_permanent shows the location in every emergency.
+  bool is_permanent = 11;
+
+  option (buf.validate.message).cel = {
+    id: "email_format"
+    message: "email must be empty or a valid address"
+    expression: "this.email == '' || this.email.isEmail()"
+  };
+  option (buf.validate.message).cel = {
+    id: "website_format"
+    message: "website must be empty or an http(s) URL"
+    expression: "this.website == '' || this.website.matches('^https?://')"
+  };
+}
+
+message LocationServiceListRequest {
+  // query matches the name and the city. Empty means no filter.
+  string query = 1 [(buf.validate.field).string.max_len = 100];
+  // kinds filters by location kind. Empty means all kinds.
+  repeated LocationKind kinds = 2 [(buf.validate.field).repeated = {
+    max_items: 10
+    unique: true
+    items: {
+      enum: {
+        defined_only: true
+        not_in: [0]
+      }
+    }
+  }];
+  bool include_archived = 3;
+  int32 page_size = 4 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 200
+  }];
+  string page_token = 5 [(buf.validate.field).string.max_len = 512];
+}
+
+message LocationServiceListResponse {
+  repeated Location locations = 1;
+  // next_page_token is empty on the last page.
+  string next_page_token = 2;
+}
+
+message LocationServiceGetRequest {
+  string id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message LocationServiceGetResponse {
+  Location location = 1;
+}
+
+message LocationServiceCreateRequest {
+  LocationInput location = 1 [(buf.validate.field).required = true];
+}
+
+message LocationServiceCreateResponse {
+  Location location = 1;
+}
+
+message LocationServiceUpdateRequest {
+  string id = 1 [(buf.validate.field).string.uuid = true];
+  LocationInput location = 2 [(buf.validate.field).required = true];
+}
+
+message LocationServiceUpdateResponse {
+  Location location = 1;
+}
+
+message ArchiveRequest {
+  string id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message ArchiveResponse {
+  Location location = 1;
+}
+
+message RestoreRequest {
+  string id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message RestoreResponse {
+  Location location = 1;
+}

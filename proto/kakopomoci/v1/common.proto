@@ -1,0 +1,391 @@
+syntax = "proto3";
+
+package kakopomoci.v1;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+// Enums mirror the database enums. Value 0 is always UNSPECIFIED.
+
+// UserRole is the role of a panel user.
+enum UserRole {
+  USER_ROLE_UNSPECIFIED = 0;
+  USER_ROLE_ADMIN = 1;
+  USER_ROLE_COORDINATOR = 2;
+}
+
+// EmergencyStatus is the lifecycle state of an emergency. Public users see only ACTIVE and RESOLVED.
+enum EmergencyStatus {
+  EMERGENCY_STATUS_UNSPECIFIED = 0;
+  EMERGENCY_STATUS_DRAFT = 1;
+  EMERGENCY_STATUS_ACTIVE = 2;
+  EMERGENCY_STATUS_RESOLVED = 3;
+  EMERGENCY_STATUS_ARCHIVED = 4;
+}
+
+// LocationKind is the type of a location.
+enum LocationKind {
+  LOCATION_KIND_UNSPECIFIED = 0;
+  LOCATION_KIND_DONATION_POINT = 1;
+  LOCATION_KIND_SHELTER = 2;
+  LOCATION_KIND_HOSPITAL = 3;
+  LOCATION_KIND_MEDICAL_POINT = 4;
+  LOCATION_KIND_DISTRIBUTION_POINT = 5;
+  LOCATION_KIND_VOLUNTEER_HUB = 6;
+  LOCATION_KIND_OTHER = 7;
+}
+
+// SiteStatus is the status of a location inside one emergency.
+enum SiteStatus {
+  SITE_STATUS_UNSPECIFIED = 0;
+  SITE_STATUS_OPEN = 1;
+  SITE_STATUS_FULL = 2;
+  SITE_STATUS_CLOSED = 3;
+}
+
+// Priority is the urgency of a supply request. URGENT is the highest.
+enum Priority {
+  PRIORITY_UNSPECIFIED = 0;
+  PRIORITY_URGENT = 1;
+  PRIORITY_HIGH = 2;
+  PRIORITY_NORMAL = 3;
+  PRIORITY_LOW = 4;
+}
+
+// RequestStatus is the state of a supply request.
+enum RequestStatus {
+  REQUEST_STATUS_UNSPECIFIED = 0;
+  REQUEST_STATUS_OPEN = 1;
+  REQUEST_STATUS_FULFILLED = 2;
+  REQUEST_STATUS_CANCELLED = 3;
+}
+
+// MovementKind is the type of a stock ledger row.
+enum MovementKind {
+  MOVEMENT_KIND_UNSPECIFIED = 0;
+  MOVEMENT_KIND_DONATION_IN = 1;
+  MOVEMENT_KIND_TRANSFER_IN = 2;
+  MOVEMENT_KIND_DISTRIBUTION_OUT = 3;
+  MOVEMENT_KIND_TRANSFER_OUT = 4;
+  MOVEMENT_KIND_ADJUSTMENT = 5;
+}
+
+// VolunteerNeedStatus is the state of a volunteer need.
+enum VolunteerNeedStatus {
+  VOLUNTEER_NEED_STATUS_UNSPECIFIED = 0;
+  VOLUNTEER_NEED_STATUS_OPEN = 1;
+  VOLUNTEER_NEED_STATUS_FILLED = 2;
+  VOLUNTEER_NEED_STATUS_CANCELLED = 3;
+}
+
+// LatLng is a WGS84 position.
+message LatLng {
+  // lat is the latitude in degrees.
+  double lat = 1 [(buf.validate.field).double = {
+    gte: -90
+    lte: 90
+  }];
+  // lng is the longitude in degrees.
+  double lng = 2 [(buf.validate.field).double = {
+    gte: -180
+    lte: 180
+  }];
+}
+
+// Emergency is the full panel view of an emergency.
+message Emergency {
+  string id = 1;
+  // slug is the URL name, for example "poplave-2026".
+  string slug = 2;
+  string title = 3;
+  string summary = 4;
+  string description = 5;
+  // kind is one of: flood, fire, earthquake, storm, other.
+  string kind = 6;
+  EmergencyStatus status = 7;
+  // center is the default map center.
+  LatLng center = 8;
+  int32 default_zoom = 9;
+  google.protobuf.Timestamp started_at = 10;
+  google.protobuf.Timestamp ended_at = 11;
+  string created_by = 12;
+  google.protobuf.Timestamp created_at = 13;
+  google.protobuf.Timestamp updated_at = 14;
+}
+
+// PublicEmergency is the public view of an emergency. It has no internal fields.
+message PublicEmergency {
+  string id = 1;
+  string slug = 2;
+  string title = 3;
+  string summary = 4;
+  string description = 5;
+  string kind = 6;
+  // status is ACTIVE or RESOLVED.
+  EmergencyStatus status = 7;
+  LatLng center = 8;
+  int32 default_zoom = 9;
+  google.protobuf.Timestamp started_at = 10;
+  google.protobuf.Timestamp ended_at = 11;
+  // updated_at is the last change time of the emergency or its data. The UI shows it as "last update".
+  google.protobuf.Timestamp updated_at = 12;
+}
+
+// Location is a physical place. One location can serve many emergencies.
+message Location {
+  string id = 1;
+  string name = 2;
+  LocationKind kind = 3;
+  string address = 4;
+  string city = 5;
+  LatLng position = 6;
+  string phone = 7;
+  string email = 8;
+  string website = 9;
+  // opening_hours is free text.
+  string opening_hours = 10;
+  string description = 11;
+  // is_permanent is true for places shown in every emergency (for example hospitals).
+  bool is_permanent = 12;
+  // archived_at is set when the location is archived.
+  google.protobuf.Timestamp archived_at = 13;
+  google.protobuf.Timestamp created_at = 14;
+  google.protobuf.Timestamp updated_at = 15;
+}
+
+// PublicLocation is the public view of a location.
+message PublicLocation {
+  string id = 1;
+  string name = 2;
+  LocationKind kind = 3;
+  string address = 4;
+  string city = 5;
+  LatLng position = 6;
+  string phone = 7;
+  string email = 8;
+  string website = 9;
+  string opening_hours = 10;
+  string description = 11;
+  bool is_permanent = 12;
+}
+
+// Site is a location linked to one emergency, with the per-emergency state. Panel view.
+message Site {
+  string emergency_id = 1;
+  Location location = 2;
+  SiteStatus status = 3;
+  // public_note is shown to the public.
+  string public_note = 4;
+  // internal_note is for coordinators only.
+  string internal_note = 5;
+  // capacity is the number of places (shelters). Unset when unknown.
+  optional int32 capacity = 6;
+  // occupancy is the number of used places. Unset when unknown.
+  optional int32 occupancy = 7;
+  google.protobuf.Timestamp updated_at = 8;
+  // updated_by is the user id of the last editor.
+  string updated_by = 9;
+  // open_request_count is the number of open supply requests at this site.
+  int32 open_request_count = 10;
+}
+
+// PublicSite is a site without internal fields.
+message PublicSite {
+  string emergency_id = 1;
+  PublicLocation location = 2;
+  SiteStatus status = 3;
+  string public_note = 4;
+  optional int32 capacity = 5;
+  optional int32 occupancy = 6;
+  google.protobuf.Timestamp updated_at = 7;
+  // open_request_count is the number of open supply requests at this site.
+  int32 open_request_count = 8;
+  // highest_priority is the highest priority among open requests. UNSPECIFIED when there are none.
+  Priority highest_priority = 9;
+  // distance_m is the distance from the requested "near" point in meters. Unset without "near".
+  optional double distance_m = 10;
+}
+
+// SupplyCategory groups supply items.
+message SupplyCategory {
+  string id = 1;
+  string slug = 2;
+  string name = 3;
+  int32 sort_order = 4;
+}
+
+// SupplyItem is an entry of the supply catalog.
+message SupplyItem {
+  string id = 1;
+  string category_id = 2;
+  string name = 3;
+  // unit is the default unit, for example "kom", "l", "kg".
+  string unit = 4;
+  google.protobuf.Timestamp archived_at = 5;
+}
+
+// SupplyRequest says how much of an item a site needs. Panel view.
+message SupplyRequest {
+  string id = 1;
+  string emergency_id = 2;
+  string location_id = 3;
+  string location_name = 4;
+  string item_id = 5;
+  string item_name = 6;
+  string unit = 7;
+  string category_id = 8;
+  // quantity_needed is a decimal string. Unset means "any amount".
+  optional string quantity_needed = 9;
+  // quantity_received is a decimal string: stock received since the request was created.
+  string quantity_received = 10;
+  // progress is quantity_received / quantity_needed. Unset when quantity_needed is unset.
+  optional double progress = 11;
+  Priority priority = 12;
+  RequestStatus status = 13;
+  string public_note = 14;
+  string created_by = 15;
+  google.protobuf.Timestamp created_at = 16;
+  google.protobuf.Timestamp updated_at = 17;
+}
+
+// PublicSupplyNeed is an open supply request as seen by the public.
+message PublicSupplyNeed {
+  // request_id is the id of the supply request.
+  string request_id = 1;
+  string location_id = 2;
+  string location_name = 3;
+  string item_id = 4;
+  string item_name = 5;
+  string unit = 6;
+  string category_id = 7;
+  // quantity_needed is a decimal string. Unset means "any amount".
+  optional string quantity_needed = 8;
+  // quantity_received is a decimal string.
+  string quantity_received = 9;
+  optional double progress = 10;
+  Priority priority = 11;
+  string public_note = 12;
+  google.protobuf.Timestamp updated_at = 13;
+}
+
+// StockLine is the stock of one item at one site. It is the sum of the ledger.
+message StockLine {
+  string location_id = 1;
+  string location_name = 2;
+  string item_id = 3;
+  string item_name = 4;
+  string unit = 5;
+  string category_id = 6;
+  // quantity is a decimal string. It can be negative after wrong data entry.
+  string quantity = 7;
+}
+
+// StockMovement is one row of the stock ledger.
+message StockMovement {
+  string id = 1;
+  string emergency_id = 2;
+  string location_id = 3;
+  string location_name = 4;
+  string item_id = 5;
+  string item_name = 6;
+  string unit = 7;
+  MovementKind kind = 8;
+  // quantity is a signed decimal string: in is positive, out is negative.
+  string quantity = 9;
+  google.protobuf.Timestamp occurred_at = 10;
+  string donor_name = 11;
+  string recipient = 12;
+  string note = 13;
+  // transfer_group_id links the two rows of a transfer. Unset for other kinds.
+  optional string transfer_group_id = 14;
+  string recorded_by = 15;
+  string recorded_by_name = 16;
+  google.protobuf.Timestamp created_at = 17;
+}
+
+// VolunteerNeed is a request for people. Panel view.
+message VolunteerNeed {
+  string id = 1;
+  string emergency_id = 2;
+  // location_id is unset when the need is not tied to a location.
+  optional string location_id = 3;
+  string location_name = 4;
+  string title = 5;
+  string description = 6;
+  // people_needed is unset when the number is not known.
+  optional int32 people_needed = 7;
+  repeated string skills = 8;
+  google.protobuf.Timestamp starts_at = 9;
+  google.protobuf.Timestamp ends_at = 10;
+  // contact is free text (phone, name).
+  string contact = 11;
+  VolunteerNeedStatus status = 12;
+  string created_by = 13;
+  google.protobuf.Timestamp created_at = 14;
+  google.protobuf.Timestamp updated_at = 15;
+}
+
+// PublicVolunteerNeed is a volunteer need as seen by the public.
+message PublicVolunteerNeed {
+  string id = 1;
+  string emergency_id = 2;
+  optional string location_id = 3;
+  string location_name = 4;
+  string title = 5;
+  string description = 6;
+  optional int32 people_needed = 7;
+  repeated string skills = 8;
+  google.protobuf.Timestamp starts_at = 9;
+  google.protobuf.Timestamp ends_at = 10;
+  string contact = 11;
+  google.protobuf.Timestamp updated_at = 12;
+}
+
+// User is a panel user.
+message User {
+  string id = 1;
+  string username = 2;
+  string email = 3;
+  string display_name = 4;
+  UserRole role = 5;
+  // has_password is false for users that sign in with Google only.
+  bool has_password = 6;
+  // google_linked is true when a Google identity is linked.
+  bool google_linked = 7;
+  // disabled_at is set when the user is disabled.
+  google.protobuf.Timestamp disabled_at = 8;
+  google.protobuf.Timestamp last_login_at = 9;
+  google.protobuf.Timestamp created_at = 10;
+}
+
+// Session is a login session. The token is never sent.
+message Session {
+  string id = 1;
+  string user_id = 2;
+  string username = 3;
+  google.protobuf.Timestamp created_at = 4;
+  google.protobuf.Timestamp last_seen_at = 5;
+  // expires_at is the absolute expiry.
+  google.protobuf.Timestamp expires_at = 6;
+  google.protobuf.Timestamp revoked_at = 7;
+  string ip = 8;
+  string user_agent = 9;
+  // current is true for the session that made the request.
+  bool current = 10;
+}
+
+// AuditEntry is one row of the audit log.
+message AuditEntry {
+  int64 id = 1;
+  // user_id is the actor.
+  string user_id = 2;
+  string username = 3;
+  // action is a dotted name, for example "emergency.create".
+  string action = 4;
+  string entity_type = 5;
+  string entity_id = 6;
+  // data holds the changed fields.
+  google.protobuf.Struct data = 7;
+  google.protobuf.Timestamp created_at = 8;
+}

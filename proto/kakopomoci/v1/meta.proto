@@ -2,11 +2,13 @@ syntax = "proto3";
 
 package kakopomoci.v1;
 
-// MetaService exposes build information. It is a placeholder that keeps the
-// code generation pipeline working until the real services are added.
+import "kakopomoci/v1/options.proto";
+
+// MetaService exposes build information.
 service MetaService {
   // GetVersion returns the server version.
   rpc GetVersion(GetVersionRequest) returns (GetVersionResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_PUBLIC;
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 }
@@ -14,5 +16,6 @@ service MetaService {
 message GetVersionRequest {}
 
 message GetVersionResponse {
+  // version is the build version string.
   string version = 1;
 }

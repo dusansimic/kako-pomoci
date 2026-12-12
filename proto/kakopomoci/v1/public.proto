@@ -1,0 +1,145 @@
+syntax = "proto3";
+
+package kakopomoci.v1;
+
+import "buf/validate/validate.proto";
+import "kakopomoci/v1/common.proto";
+import "kakopomoci/v1/options.proto";
+
+// PublicService is the read-only API for the public portal. Responses never hold internal notes.
+service PublicService {
+  // ListEmergencies returns active emergencies, and resolved ones on request.
+  rpc ListEmergencies(ListEmergenciesRequest) returns (ListEmergenciesResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_PUBLIC;
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // GetEmergency returns one public emergency by slug.
+  rpc GetEmergency(GetEmergencyRequest) returns (GetEmergencyResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_PUBLIC;
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // ListLocations returns the sites of an emergency, filtered by kind and sorted by distance when "near" is set.
+  rpc ListLocations(ListLocationsRequest) returns (ListLocationsResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_PUBLIC;
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // GetLocation returns one site with its open supply needs and volunteer needs.
+  rpc GetLocation(GetLocationRequest) returns (GetLocationResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_PUBLIC;
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // SearchNeeds finds open supply needs by item name, for example "where can I bring water".
+  rpc SearchNeeds(SearchNeedsRequest) returns (SearchNeedsResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_PUBLIC;
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // ListPermanentLocations returns permanent locations (for example hospitals) that are not tied to one emergency.
+  rpc ListPermanentLocations(ListPermanentLocationsRequest) returns (ListPermanentLocationsResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_PUBLIC;
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message ListEmergenciesRequest {
+  // include_resolved adds resolved emergencies to the result.
+  bool include_resolved = 1;
+}
+
+message ListEmergenciesResponse {
+  repeated PublicEmergency emergencies = 1;
+}
+
+message GetEmergencyRequest {
+  // slug is the URL name of the emergency.
+  string slug = 1 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 100
+    pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+  }];
+}
+
+message GetEmergencyResponse {
+  PublicEmergency emergency = 1;
+}
+
+message ListLocationsRequest {
+  string emergency_id = 1 [(buf.validate.field).string.uuid = true];
+  // kinds filters by location kind. Empty means all kinds.
+  repeated LocationKind kinds = 2 [(buf.validate.field).repeated = {
+    max_items: 10
+    unique: true
+    items: {
+      enum: {
+        defined_only: true
+        not_in: [0]
+      }
+    }
+  }];
+  // near sorts the result by distance and fills distance_m.
+  optional LatLng near = 3;
+  // radius_m limits the result to a distance from "near". Unset means no limit. Needs "near".
+  optional double radius_m = 4 [(buf.validate.field).double = {
+    gt: 0
+    lte: 500000
+  }];
+
+  option (buf.validate.message).cel = {
+    id: "radius_needs_near"
+    message: "radius_m needs near"
+    expression: "!has(this.radius_m) || has(this.near)"
+  };
+}
+
+message ListLocationsResponse {
+  repeated PublicSite sites = 1;
+}
+
+message GetLocationRequest {
+  string emergency_id = 1 [(buf.validate.field).string.uuid = true];
+  string id = 2 [(buf.validate.field).string.uuid = true];
+}
+
+message GetLocationResponse {
+  PublicSite site = 1;
+  // needs are the open supply requests of the site, most urgent first.
+  repeated PublicSupplyNeed needs = 2;
+  repeated PublicVolunteerNeed volunteer_needs = 3;
+}
+
+message SearchNeedsRequest {
+  string emergency_id = 1 [(buf.validate.field).string.uuid = true];
+  // query is part of an item name.
+  string query = 2 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 100
+  }];
+  // near sorts equal priorities by distance and fills distance_m.
+  optional LatLng near = 3;
+  // limit is the maximum number of matches. Default is 50.
+  optional int32 limit = 4 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 200
+  }];
+}
+
+// NeedMatch is one search hit: a supply need and the site that has it.
+message NeedMatch {
+  PublicSupplyNeed need = 1;
+  PublicSite site = 2;
+}
+
+message SearchNeedsResponse {
+  // matches are sorted by priority, then distance.
+  repeated NeedMatch matches = 1;
+}
+
+message ListPermanentLocationsRequest {}
+
+message ListPermanentLocationsResponse {
+  repeated PublicLocation locations = 1;
+}

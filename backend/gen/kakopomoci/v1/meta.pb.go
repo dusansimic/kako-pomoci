@@ -58,8 +58,9 @@ func (*GetVersionRequest) Descriptor() ([]byte, []int) {
 }
 
 type GetVersionResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Version       string                 `protobuf:"bytes,1,opt,name=version,proto3" json:"version,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// version is the build version string.
+	Version       string `protobuf:"bytes,1,opt,name=version,proto3" json:"version,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -105,13 +106,13 @@ var File_kakopomoci_v1_meta_proto protoreflect.FileDescriptor
 
 const file_kakopomoci_v1_meta_proto_rawDesc = "" +
 	"\n" +
-	"\x18kakopomoci/v1/meta.proto\x12\rkakopomoci.v1\"\x13\n" +
+	"\x18kakopomoci/v1/meta.proto\x12\rkakopomoci.v1\x1a\x1bkakopomoci/v1/options.proto\"\x13\n" +
 	"\x11GetVersionRequest\".\n" +
 	"\x12GetVersionResponse\x12\x18\n" +
-	"\aversion\x18\x01 \x01(\tR\aversion2e\n" +
-	"\vMetaService\x12V\n" +
+	"\aversion\x18\x01 \x01(\tR\aversion2i\n" +
+	"\vMetaService\x12Z\n" +
 	"\n" +
-	"GetVersion\x12 .kakopomoci.v1.GetVersionRequest\x1a!.kakopomoci.v1.GetVersionResponse\"\x03\x90\x02\x01B\xbd\x01\n" +
+	"GetVersion\x12 .kakopomoci.v1.GetVersionRequest\x1a!.kakopomoci.v1.GetVersionResponse\"\a\x88\xb5\x18\x01\x90\x02\x01B\xbd\x01\n" +
 	"\x11com.kakopomoci.v1B\tMetaProtoP\x01ZHgithub.com/dusansimic/kako-pomoci/backend/gen/kakopomoci/v1;kakopomociv1\xa2\x02\x03KXX\xaa\x02\rKakopomoci.V1\xca\x02\rKakopomoci\\V1\xe2\x02\x19Kakopomoci\\V1\\GPBMetadata\xea\x02\x0eKakopomoci::V1b\x06proto3"
 
 var (
@@ -146,6 +147,7 @@ func file_kakopomoci_v1_meta_proto_init() {
 	if File_kakopomoci_v1_meta_proto != nil {
 		return
 	}
+	file_kakopomoci_v1_options_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
