@@ -1,0 +1,49 @@
+# syntax=docker/dockerfile:1
+# Build: docker build -f deploy/Containerfile -t kako-pomoci:dev --build-arg VERSION=$(git describe --always --dirty) .
+# Keep NODE_VERSION, PNPM_VERSION and GO_VERSION in step with mise.toml.
+
+ARG NODE_VERSION=26
+ARG PNPM_VERSION=12
+ARG GO_VERSION=1.27
+
+# 1) web: build the SPA (web/dist)
+FROM node:${NODE_VERSION}-slim AS web
+ARG PNPM_VERSION
+RUN npm install -g pnpm@${PNPM_VERSION}
+WORKDIR /src
+ENV CI=true
+# Manifests and the postinstall script first, so the install layer is cached.
+COPY pnpm-workspace.yaml pnpm-lock.yaml ./
+COPY web/package.json web/
+COPY web/scripts web/scripts
+RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
+    pnpm install --frozen-lockfile --filter web...
+COPY web web
+RUN pnpm -C web build
+
+# 2) go: build the static binary with the SPA embedded
+FROM golang:${GO_VERSION} AS go
+ARG VERSION=dev
+WORKDIR /src/backend
+COPY backend/go.mod backend/go.sum ./
+RUN --mount=type=cache,id=go-mod,target=/go/pkg/mod \
+    go mod download
+COPY backend ./
+# Replaces the placeholder index.html in the embed directory.
+COPY --from=web /src/web/dist/ internal/webui/dist/
+RUN --mount=type=cache,id=go-mod,target=/go/pkg/mod \
+    --mount=type=cache,id=go-build,target=/root/.cache/go-build \
+    CGO_ENABLED=0 go build -trimpath \
+      -ldflags "-s -w -X github.com/dusansimic/kako-pomoci/backend/internal/version.Version=${VERSION}" \
+      -o /out/kakopomoci ./cmd/kakopomoci
+
+# 3) run: distroless, non-root
+FROM gcr.io/distroless/static-debian13:nonroot
+ARG VERSION=dev
+LABEL org.opencontainers.image.title="kako-pomoci" \
+      org.opencontainers.image.version="${VERSION}"
+COPY --from=go /out/kakopomoci /kakopomoci
+USER nonroot:nonroot
+EXPOSE 8080
+ENTRYPOINT ["/kakopomoci"]
+CMD ["serve"]

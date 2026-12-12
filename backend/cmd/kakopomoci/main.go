@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
@@ -14,6 +15,7 @@ import (
 	"github.com/dusansimic/kako-pomoci/backend/internal/config"
 	"github.com/dusansimic/kako-pomoci/backend/internal/db"
 	"github.com/dusansimic/kako-pomoci/backend/internal/httpserver"
+	"github.com/dusansimic/kako-pomoci/backend/internal/webui"
 )
 
 const defaultAPIPort = config.DefaultAPIPort
@@ -97,8 +99,38 @@ func serve(args []string) error {
 	}
 	defer pool.Close()
 
-	handler := httpserver.NewHandler(httpserver.Options{Config: cfg, Pool: pool, Log: log})
+	spa, err := spaHandler(os.Getenv("SERVE_SPA"), log)
+	if err != nil {
+		return err
+	}
+	handler := httpserver.NewHandler(httpserver.Options{Config: cfg, Pool: pool, Log: log, SPA: spa})
 	return httpserver.Run(ctx, cfg.HTTPAddr, handler, log)
+}
+
+// spaHandler returns the embedded web app handler. mode is the value of
+// SERVE_SPA: "" (auto: serve when a real web build is embedded), "true" or
+// "false".
+func spaHandler(mode string, log *slog.Logger) (http.Handler, error) {
+	fsys, isReal := webui.Embedded()
+	switch mode {
+	case "":
+		if !isReal {
+			log.Info("no web build embedded, SPA is not served")
+			return nil, nil
+		}
+	case "false", "0":
+		return nil, nil
+	case "true", "1":
+		if fsys == nil {
+			return nil, errors.New("SERVE_SPA is set but no web app is embedded")
+		}
+		if !isReal {
+			log.Warn("SERVE_SPA is set but only the placeholder page is embedded")
+		}
+	default:
+		return nil, fmt.Errorf("SERVE_SPA: %q is not true, false or empty", mode)
+	}
+	return webui.Handler(fsys, webui.BuildCSP(webui.DefaultCSPOptions())), nil
 }
 
 func migrateUp(ctx context.Context, url string) error {

@@ -159,5 +159,35 @@ fi
 '''
 
 [tasks.image]
-description = "Build the container image (stub until phase P8)"
-run = 'echo "image: deploy/Containerfile does not exist yet (phase P8)"'
+description = "Build the container image kako-pomoci:dev (CONTAINER_RUNTIME=docker|podman)"
+run = '''
+${CONTAINER_RUNTIME:-docker} build -f deploy/Containerfile -t "${IMAGE_TAG:-kako-pomoci:dev}" \
+  --build-arg VERSION="$(git describe --always --dirty)" .
+'''
+
+[tasks."e2e:up"]
+description = "Build image kako-pomoci:ci, start the e2e stack (app + db) on 127.0.0.1:8080 and seed it"
+run = '''
+set -eu
+rt=${CONTAINER_RUNTIME:-docker}
+IMAGE_TAG=kako-pomoci:ci mise run image
+# Stands in for the external Traefik network.
+$rt network inspect traefik >/dev/null 2>&1 || $rt network create traefik
+compose="$rt compose -p kako-pomoci-e2e -f deploy/compose.yaml -f e2e/compose.ci.yaml --env-file e2e/.env.ci"
+$compose up -d --wait --wait-timeout 120
+$compose exec -T app /kakopomoci seed --demo
+# Test users. Ignore "already exists" when the stack was already seeded.
+pw="e2e-password-123"
+printf '%s\n' "$pw" | $compose exec -T app /kakopomoci user create --role admin --username e2e-admin --email e2e-admin@example.org || echo "e2e-admin exists?"
+printf '%s\n' "$pw" | $compose exec -T app /kakopomoci user create --role coordinator --username e2e-coordinator --email e2e-coordinator@example.org || echo "e2e-coordinator exists?"
+'''
+
+[tasks."e2e:down"]
+description = "Stop the e2e stack and delete its volumes"
+run = '''
+${CONTAINER_RUNTIME:-docker} compose -p kako-pomoci-e2e -f deploy/compose.yaml -f e2e/compose.ci.yaml --env-file e2e/.env.ci down -v
+'''
+
+[tasks.e2e]
+description = "Playwright e2e suite (stub until phase P9)"
+run = 'echo "e2e: Playwright suite comes in phase P9"'

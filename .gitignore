@@ -1,6 +1,10 @@
 # dependencies and build output
 node_modules/
 dist/
+# placeholder for go:embed (the image build copies web/dist over it)
+!backend/internal/webui/dist/
+backend/internal/webui/dist/*
+!backend/internal/webui/dist/index.html
 coverage/
 coverage.out
 coverage-integration.out
@@ -11,6 +15,7 @@ tmp/
 .env
 .env.*
 !.env.example
+!e2e/.env.ci
 deploy/.env
 !deploy/.env.example
 
