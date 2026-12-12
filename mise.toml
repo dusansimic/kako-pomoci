@@ -1,7 +1,7 @@
 monorepo_root = true
 
 [monorepo]
-config_roots = ["backend", "web"]
+config_roots = ["backend", "web", "e2e"]
 
 [settings]
 experimental = true # needed for [daemons]
@@ -60,9 +60,9 @@ run = [
 ]
 
 [tasks."web:install"]
-description = "Install web dependencies (skipped when up to date)"
+description = "Install web and e2e dependencies (skipped when up to date)"
 hide = true
-sources = ["pnpm-lock.yaml", "pnpm-workspace.yaml", "web/package.json"]
+sources = ["pnpm-lock.yaml", "pnpm-workspace.yaml", "web/package.json", "e2e/package.json"]
 outputs = ["node_modules/.modules.yaml"]
 run = "pnpm install --frozen-lockfile"
 
@@ -120,7 +120,7 @@ run = ["goose up", "goose reset", "goose up"]
 
 [tasks.fmt]
 description = "Format Go, proto and web sources"
-depends = ["//backend:fmt", "fmt:proto", "//web:fmt"]
+depends = ["//backend:fmt", "fmt:proto", "//web:fmt", "//e2e:fmt"]
 
 [tasks."fmt:proto"]
 description = "Format protobuf files"
@@ -128,7 +128,7 @@ run = "buf format -w"
 
 [tasks."fmt:check"]
 description = "Check formatting without changing files"
-depends = ["//backend:fmt:check", "fmt:proto:check", "//web:fmt:check"]
+depends = ["//backend:fmt:check", "fmt:proto:check", "//web:fmt:check", "//e2e:fmt:check"]
 
 [tasks."fmt:proto:check"]
 description = "Check protobuf formatting"
@@ -140,7 +140,7 @@ run = "buf lint"
 
 [tasks.lint]
 description = "Run all linters"
-depends = ["//backend:lint", "lint:proto", "//web:lint"]
+depends = ["//backend:lint", "lint:proto", "//web:lint", "//e2e:lint"]
 
 [tasks.test]
 description = "Run all tests (unit, integration, web)"
@@ -166,11 +166,12 @@ ${CONTAINER_RUNTIME:-docker} build -f deploy/Containerfile -t "${IMAGE_TAG:-kako
 '''
 
 [tasks."e2e:up"]
-description = "Build image kako-pomoci:ci, start the e2e stack (app + db) on 127.0.0.1:8080 and seed it"
+description = "Build image kako-pomoci:ci (unless E2E_SKIP_BUILD=1), start the e2e stack (app + db) on 127.0.0.1:8080 and seed it"
 run = '''
 set -eu
 rt=${CONTAINER_RUNTIME:-docker}
-IMAGE_TAG=kako-pomoci:ci mise run image
+# CI builds the image with docker/build-push-action (E2E_SKIP_BUILD=1).
+[ "${E2E_SKIP_BUILD:-}" = "1" ] || IMAGE_TAG=kako-pomoci:ci mise run image
 # Stands in for the external Traefik network.
 $rt network inspect traefik >/dev/null 2>&1 || $rt network create traefik
 compose="$rt compose -p kako-pomoci-e2e -f deploy/compose.yaml -f e2e/compose.ci.yaml --env-file e2e/.env.ci"
@@ -189,5 +190,14 @@ ${CONTAINER_RUNTIME:-docker} compose -p kako-pomoci-e2e -f deploy/compose.yaml -
 '''
 
 [tasks.e2e]
-description = "Playwright e2e suite (stub until phase P9)"
-run = 'echo "e2e: Playwright suite comes in phase P9"'
+description = "Playwright e2e suite against BASE_URL (default http://localhost:8080). The stack must be up (mise run e2e:up)"
+run = "pnpm -C e2e exec playwright test"
+
+[tasks."e2e:all"]
+description = "Build and start the e2e stack, run Playwright, and always remove the stack"
+run = '''
+set -eu
+trap 'mise run e2e:down' EXIT
+mise run e2e:up
+mise run e2e
+'''

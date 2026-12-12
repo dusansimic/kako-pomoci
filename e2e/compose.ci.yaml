@@ -8,3 +8,5 @@ services:
     environment:
       COOKIE_SECURE: "false"
       PUBLIC_BASE_URL: http://localhost:8080
+      # All test browsers share one IP, so the default of 5 logins a minute is too low.
+      LOGIN_RATE_PER_MINUTE: "1000"
