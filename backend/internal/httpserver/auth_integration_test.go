@@ -322,6 +322,25 @@ func TestSessionsListAndRevoke(t *testing.T) {
 	_, err = a.Auth.Me(ctx, &kakopomociv1.MeRequest{})
 	wantCode(t, err, connect.CodeUnauthenticated)
 
+	// The revoked session is listed only with include_revoked.
+	active, err := admin.Admin.ListSessions(ctx, &kakopomociv1.ListSessionsRequest{PageSize: 50})
+	if err != nil {
+		t.Fatal(err)
+	}
+	withRevoked, err := admin.Admin.ListSessions(ctx, &kakopomociv1.ListSessionsRequest{PageSize: 50, IncludeRevoked: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, sess := range withRevoked.GetSessions() {
+		if sess.GetId() == current && sess.GetRevokedAt() != nil {
+			found = true
+		}
+	}
+	if !found || len(withRevoked.GetSessions()) <= len(active.GetSessions()) {
+		t.Fatalf("include_revoked: found=%v active=%d all=%d", found, len(active.GetSessions()), len(withRevoked.GetSessions()))
+	}
+
 	_, err = admin.Admin.RevokeSession(ctx, &kakopomociv1.RevokeSessionRequest{SessionId: uuid.NewString()})
 	wantCode(t, err, connect.CodeNotFound)
 

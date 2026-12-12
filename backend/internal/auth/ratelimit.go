@@ -103,7 +103,16 @@ type LoginLimiter struct {
 // NewLoginLimiter returns a limiter with 5 attempts per minute for each IP
 // and for each username.
 func NewLoginLimiter() *LoginLimiter {
-	return &LoginLimiter{ip: NewLimiter(5, 5), user: NewLimiter(5, 5)}
+	return NewLoginLimiterRate(5)
+}
+
+// NewLoginLimiterRate returns a limiter with perMinute attempts per minute
+// (and the same burst) for each IP and for each username.
+func NewLoginLimiterRate(perMinute int) *LoginLimiter {
+	return &LoginLimiter{
+		ip:   NewLimiter(perMinute, float64(perMinute)),
+		user: NewLimiter(perMinute, float64(perMinute)),
+	}
 }
 
 // Allow records one attempt. It returns false when the IP or the username

@@ -14,6 +14,10 @@ import (
 	"github.com/dusansimic/kako-pomoci/backend/internal/db/sqlc"
 )
 
+// ErrTypesMissing means the database has no enum types yet, so the migrations
+// did not run.
+var ErrTypesMissing = errors.New("database types missing")
+
 // enumTypes are the custom PostgreSQL types the pool registers on every new
 // connection. The "_" prefix is the array type of an enum.
 var enumTypes = []string{
@@ -63,6 +67,15 @@ func AfterConnect(ctx context.Context, conn *pgx.Conn) error {
 		return fmt.Errorf("load enum types: %w", err)
 	}
 	conn.TypeMap().RegisterTypes(types)
+
+	// LoadTypes skips unknown names without an error. That happens when the
+	// migrations have not run yet. Fail so the pool discards the connection and
+	// opens a new one later, instead of keeping a connection without the types.
+	for _, name := range enumTypes {
+		if _, ok := conn.TypeMap().TypeForName(name); !ok {
+			return fmt.Errorf("%w: type %q (run the migrations)", ErrTypesMissing, name)
+		}
+	}
 	return nil
 }
 

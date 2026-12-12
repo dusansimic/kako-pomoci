@@ -17,6 +17,7 @@ const (
 	DefaultAPIPort     = "8080"
 	DefaultSessionIdle = 12 * time.Hour
 	DefaultSessionMax  = 168 * time.Hour
+	DefaultLoginRate   = 5 // login attempts per minute for each IP and each username
 	DefaultCookieName  = "kp_session"
 	SecureCookieName   = "__Host-kp_session"
 )
@@ -38,6 +39,7 @@ type Config struct {
 	SessionIdle    time.Duration
 	SessionMax     time.Duration
 	TrustedProxies []netip.Prefix
+	LoginRate      int
 	Google         Google
 	LogLevel       slog.Level
 }
@@ -64,6 +66,7 @@ func Load(get func(string) string) (Config, error) {
 		PublicBaseURL: strings.TrimRight(get("PUBLIC_BASE_URL"), "/"),
 		SessionIdle:   DefaultSessionIdle,
 		SessionMax:    DefaultSessionMax,
+		LoginRate:     DefaultLoginRate,
 		Google: Google{
 			ClientID:     get("GOOGLE_CLIENT_ID"),
 			ClientSecret: get("GOOGLE_CLIENT_SECRET"),
@@ -116,6 +119,16 @@ func Load(get func(string) string) (Config, error) {
 	cfg.SessionMax = parseDuration(get, "SESSION_MAX", cfg.SessionMax, fail)
 	if cfg.SessionIdle > cfg.SessionMax {
 		fail("SESSION_IDLE (%s) must not be longer than SESSION_MAX (%s)", cfg.SessionIdle, cfg.SessionMax)
+	}
+
+	// Only the e2e stack raises it: all its browsers share one IP.
+	if v := get("LOGIN_RATE_PER_MINUTE"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 {
+			fail("LOGIN_RATE_PER_MINUTE: %q is not a positive integer", v)
+		} else {
+			cfg.LoginRate = n
+		}
 	}
 
 	if v := get("TRUSTED_PROXY_CIDRS"); v != "" {

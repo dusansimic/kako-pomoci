@@ -85,3 +85,19 @@ func TestLoginLimiter(t *testing.T) {
 		t.Fatal("ip bucket is empty")
 	}
 }
+
+func TestLoginLimiterRate(t *testing.T) {
+	t.Parallel()
+	l := NewLoginLimiterRate(50)
+	for i := range 50 {
+		if !l.Allow("192.0.2.7", "user"+strconv.Itoa(i)) {
+			t.Fatalf("attempt %d must pass with a rate of 50", i+1)
+		}
+	}
+	if l.Allow("192.0.2.7", "another") {
+		t.Fatal("attempt 51 must be blocked")
+	}
+	if !NewLoginLimiter().Allow("192.0.2.8", "x") {
+		t.Fatal("default limiter must allow the first attempt")
+	}
+}
