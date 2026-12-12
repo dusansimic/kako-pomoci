@@ -35,8 +35,53 @@ Copy `.env.example` to `.env` for the Google OAuth secrets (optional).
 | `mise run //backend:test:unit`         | one package task (also `//web:test`, ...)    |
 | `mise run image`                       | build the container image `kako-pomoci:dev`  |
 | `mise run e2e:up` / `e2e:down`         | start / remove the e2e stack (127.0.0.1:8080)|
+| `mise run e2e`                         | Playwright suite against a running stack     |
+| `mise run e2e:all`                     | `e2e:up`, `e2e`, `e2e:down` (also on failure)|
 
 Run `mise tasks ls --all` for the full list.
+
+## Testing
+
+| Layer       | Command                                   | Notes                                                           |
+| ----------- | ----------------------------------------- | --------------------------------------------------------------- |
+| Go unit     | `mise run //backend:test:unit`            | `go test -race -short`, no Docker                               |
+| Integration | `mise run //backend:test:integration`     | testcontainers with `postgres:18`, so Docker must run          |
+| Web         | `mise run //web:test`                     | Vitest and Testing Library                                      |
+| All of them | `mise run test`                           |                                                                 |
+| End to end  | `mise run e2e:all`                        | builds the production image, starts it, runs Playwright, stops it |
+
+The end-to-end suite (`e2e/`) runs Playwright against the real production image, started with the same `deploy/compose.yaml` that is used in production plus `e2e/compose.ci.yaml`. It has 13 scenarios, each on a desktop (Chromium) and a phone (Pixel 7) project. Tests that change data create their own uniquely named entities, so they run in parallel. Map tiles are blocked, so the suite needs no internet.
+
+Install the browser once. Locally `playwright install chromium` is enough. On a CI runner or a fresh Linux machine add `--with-deps` (it installs system packages and needs root):
+
+```sh
+pnpm -C e2e exec playwright install chromium
+# CI: pnpm -C e2e exec playwright install --with-deps chromium --only-shell
+```
+
+Run the suite step by step when you iterate:
+
+```sh
+mise run e2e:up                                   # build the image, start the stack, seed it
+mise run e2e                                      # all tests (BASE_URL defaults to http://localhost:8080)
+pnpm -C e2e exec playwright test 08 --project=desktop --headed   # one scenario
+pnpm -C e2e exec playwright show-report           # open the last HTML report
+mise run e2e:down                                 # remove the stack and its volumes
+```
+
+Locally the suite uses all CPU cores except two. The e2e stack sets `LOGIN_RATE_PER_MINUTE=1000`, because all test browsers share one IP address (the default is 5 logins a minute).
+
+### CI and releases
+
+`.github/workflows/ci.yml` runs on pull requests, on pushes to `main` and when it is called from `release.yml`. Jobs: `lint` (gen:check, buf, golangci-lint, ESLint, Prettier, tsc), `backend-unit`, `backend-integration`, `web`, and `e2e` (it needs the other four). The `e2e` job builds the image with Buildx and the GitHub Actions cache, starts the compose stack, runs Playwright and uploads `playwright-report` (30 days). On a failure it prints the stack logs.
+
+To release, push a tag that starts with `v`:
+
+```sh
+git tag v0.1.0 && git push origin v0.1.0
+```
+
+`.github/workflows/release.yml` runs the whole CI first. When it passes, it pushes `ghcr.io/<owner>/kako-pomoci` with the tags `0.1.0`, `0.1`, `sha-<short>` and `latest`. Pre-release tags such as `v0.1.0-rc.1` get only `0.1.0-rc.1` and `sha-<short>`, not `0.1` or `latest`.
 
 ## Deployment
 

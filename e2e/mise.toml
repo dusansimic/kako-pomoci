@@ -1,0 +1,18 @@
+[tasks.lint]
+description = "ESLint, Prettier check and tsc for the e2e suite"
+depends = ["//:web:install"]
+run = [
+  "pnpm exec eslint .",
+  "pnpm exec prettier --check .",
+  "pnpm exec tsc --noEmit",
+]
+
+[tasks.fmt]
+description = "Format the e2e suite with Prettier"
+depends = ["//:web:install"]
+run = "pnpm exec prettier --write ."
+
+[tasks."fmt:check"]
+description = "Check formatting of the e2e suite with Prettier"
+depends = ["//:web:install"]
+run = "pnpm exec prettier --check ."

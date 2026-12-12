@@ -84,3 +84,49 @@ jobs:
           name: web-coverage
           path: web/coverage
           if-no-files-found: ignore
+
+  e2e:
+    needs: [lint, backend-unit, backend-integration, web]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      COMPOSE: docker compose -p kako-pomoci-e2e -f deploy/compose.yaml -f e2e/compose.ci.yaml --env-file e2e/.env.ci
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+        with:
+          experimental: true
+      - uses: docker/setup-buildx-action@v4
+      - name: Build the production image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: deploy/Containerfile
+          load: true
+          tags: kako-pomoci:ci
+          build-args: VERSION=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Start the stack (compose up, seed, test users)
+        run: mise run e2e:up
+        env:
+          E2E_SKIP_BUILD: "1" # the image is built above
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -C e2e exec playwright install --with-deps chromium --only-shell
+      - name: Playwright
+        run: mise run e2e
+        env:
+          CI: "true"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report
+          path: e2e/playwright-report/
+          retention-days: 30
+          if-no-files-found: ignore
+      - name: Stack logs
+        if: ${{ failure() }}
+        run: $COMPOSE logs --no-color
+      - name: Stop the stack
+        if: ${{ always() }}
+        run: mise run e2e:down

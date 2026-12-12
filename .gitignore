@@ -23,6 +23,7 @@ deploy/.env
 playwright-report/
 test-results/
 blob-report/
+e2e/.auth/
 
 # editors and OS
 .idea/
