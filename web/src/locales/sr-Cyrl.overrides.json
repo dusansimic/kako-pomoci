@@ -1,0 +1,15 @@
+{
+  "common": {
+    "script": {
+      "latin": "Latinica"
+    },
+    "footer": {
+      "map": "Мапа: OpenFreeMap © OpenMapTiles, подаци OpenStreetMap"
+    }
+  },
+  "auth": {
+    "login": {
+      "google": "Пријава преко Google налога"
+    }
+  }
+}

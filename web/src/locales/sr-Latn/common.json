@@ -1,0 +1,104 @@
+{
+  "app": {
+    "name": "Kako pomoći",
+    "tagline": "Koordinacija pomoći u vanrednim situacijama"
+  },
+  "header": {
+    "home": "Početna",
+    "panel": "Panel",
+    "login": "Prijava"
+  },
+  "footer": {
+    "text": "Kako pomoći · pomoć onima kojima je potrebna",
+    "map": "Mapa: OpenFreeMap © OpenMapTiles, podaci OpenStreetMap"
+  },
+  "script": {
+    "label": "Pismo",
+    "latin": "Latinica",
+    "cyrillic": "Ћирилица"
+  },
+  "theme": {
+    "toggle": "Promeni temu",
+    "light": "Svetla",
+    "dark": "Tamna",
+    "system": "Sistemska"
+  },
+  "soon": "uskoro",
+  "loading": "Učitavanje…",
+  "actions": {
+    "save": "Sačuvaj",
+    "cancel": "Otkaži",
+    "back": "Nazad",
+    "retry": "Pokušaj ponovo",
+    "goHome": "Na početnu stranu",
+    "revoke": "Opozovi",
+    "close": "Zatvori"
+  },
+  "errors": {
+    "generic": "Došlo je do greške. Pokušajte ponovo.",
+    "network": "Nema veze sa serverom. Proverite internet vezu.",
+    "title": "Nešto nije u redu",
+    "notFound": {
+      "title": "Stranica nije pronađena",
+      "text": "Stranica koju tražite ne postoji ili je premeštena."
+    },
+    "forbidden": {
+      "title": "Nemate pristup",
+      "text": "Vaš nalog nema dozvolu za ovu stranicu."
+    }
+  },
+  "time": {
+    "updated": "Ažurirano {{when}}"
+  },
+  "count": {
+    "items_one": "{{count}} stavka",
+    "items_few": "{{count}} stavke",
+    "items_other": "{{count}} stavki",
+    "people_one": "{{count}} osoba",
+    "people_few": "{{count}} osobe",
+    "people_other": "{{count}} osoba"
+  },
+  "enums": {
+    "locationKind": {
+      "donationPoint": "Mesto za donacije",
+      "shelter": "Sklonište",
+      "hospital": "Bolnica",
+      "medicalPoint": "Medicinska tačka",
+      "distributionPoint": "Mesto za podelu pomoći",
+      "volunteerHub": "Centar za volontere",
+      "other": "Ostalo",
+      "unspecified": "Nepoznato"
+    },
+    "siteStatus": {
+      "open": "Otvoreno",
+      "full": "Popunjeno",
+      "closed": "Zatvoreno",
+      "unspecified": "Nepoznato"
+    },
+    "priority": {
+      "urgent": "Hitno",
+      "high": "Visok",
+      "normal": "Običan",
+      "low": "Nizak",
+      "unspecified": "Nepoznato"
+    },
+    "requestStatus": {
+      "open": "Otvoreno",
+      "fulfilled": "Ispunjeno",
+      "cancelled": "Otkazano",
+      "unspecified": "Nepoznato"
+    },
+    "emergencyStatus": {
+      "draft": "Nacrt",
+      "active": "Aktivna",
+      "resolved": "Završena",
+      "archived": "Arhivirana",
+      "unspecified": "Nepoznato"
+    },
+    "userRole": {
+      "admin": "Administrator",
+      "coordinator": "Koordinator",
+      "unspecified": "Nepoznato"
+    }
+  }
+}

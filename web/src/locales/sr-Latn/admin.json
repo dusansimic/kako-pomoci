@@ -1,0 +1,13 @@
+{
+  "nav": {
+    "group": "Administracija",
+    "users": "Korisnici",
+    "sessions": "Sesije",
+    "audit": "Dnevnik izmena"
+  },
+  "pages": {
+    "users": { "title": "Korisnici" },
+    "sessions": { "title": "Sesije" },
+    "audit": { "title": "Dnevnik izmena" }
+  }
+}

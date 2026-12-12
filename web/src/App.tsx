@@ -1,11 +1,17 @@
+import { useState } from "react"
+import { RouterProvider } from "react-router"
+
+import { createApp, createDefaultTransport } from "@/app/create-app"
+import { Providers } from "@/app/providers"
+
 export function App() {
+  const [app] = useState(() =>
+    createApp({ transport: createDefaultTransport() })
+  )
   return (
-    <main className="mx-auto flex min-h-svh max-w-md flex-col justify-center gap-2 p-6">
-      <h1 className="text-2xl font-medium">kako-pomoci</h1>
-      <p className="text-muted-foreground">
-        Koordinacija pomoći u vanrednim situacijama.
-      </p>
-    </main>
+    <Providers transport={app.transport} queryClient={app.queryClient}>
+      <RouterProvider router={app.router} />
+    </Providers>
   )
 }
 

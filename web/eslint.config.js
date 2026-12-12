@@ -6,7 +6,15 @@ import tseslint from "typescript-eslint"
 import { defineConfig, globalIgnores } from "eslint/config"
 
 export default defineConfig([
-  globalIgnores(["dist", "coverage", "src/gen"]),
+  globalIgnores([
+    "dist",
+    "coverage",
+    "src/gen",
+    // shadcn registry code (mapcn, sidebar, ...) is not hand-maintained
+    "src/components/ui",
+    "src/hooks/use-mobile.ts",
+    "public",
+  ]),
   {
     files: ["**/*.{ts,tsx}"],
     extends: [

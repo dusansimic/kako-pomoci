@@ -27,3 +27,6 @@ mise.local.toml
 
 # agent worktrees
 .claude/worktrees/
+
+# copied by web/scripts/copy-maplibre-worker.mjs
+web/public/maplibre-gl-*.mjs
