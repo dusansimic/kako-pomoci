@@ -1,9 +1,16 @@
-import type { ReactNode } from "react"
+import { lazy, Suspense, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { Link, Outlet } from "react-router"
 
 import { ScriptToggle } from "@/components/script-toggle"
-import { ThemeToggle } from "@/components/theme-toggle"
+import { Button } from "@/components/ui/button"
+import { Sun } from "lucide-react"
+
+// The theme menu (Base UI menu + floating-ui) loads after first paint. A plain button of
+// the same size holds its place until then.
+const ThemeToggle = lazy(() =>
+  import("@/components/theme-toggle").then((m) => ({ default: m.ThemeToggle }))
+)
 
 /** PublicLayout is the header + footer around public pages. */
 export function PublicLayout({ children }: { children?: ReactNode }) {
@@ -17,7 +24,19 @@ export function PublicLayout({ children }: { children?: ReactNode }) {
           </Link>
           <div className="flex items-center gap-2">
             <ScriptToggle />
-            <ThemeToggle />
+            <Suspense
+              fallback={
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={t("common:theme.toggle")}
+                >
+                  <Sun className="size-4" />
+                </Button>
+              }
+            >
+              <ThemeToggle />
+            </Suspense>
           </div>
         </div>
       </header>

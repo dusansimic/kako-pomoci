@@ -6,7 +6,7 @@ import {
   type DataRouter,
 } from "react-router"
 
-import { loginUrl } from "@/features/auth/api"
+import { loginUrl } from "@/features/auth/paths"
 import { createQueryClient } from "@/lib/query-client"
 
 import { buildRoutes } from "./routes"

@@ -13,6 +13,37 @@ export default defineConfig({
       "@": resolve(import.meta.dirname, "./src"),
     },
   },
+  build: {
+    rolldownOptions: {
+      output: {
+        // Vendor chunks that change rarely. Browsers keep them cached between deploys.
+        codeSplitting: {
+          groups: [
+            {
+              name: "react",
+              test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+              priority: 30,
+            },
+            {
+              name: "router",
+              test: /node_modules[\\/]react-router[\\/]/,
+              priority: 30,
+            },
+            {
+              name: "rpc",
+              test: /node_modules[\\/](@bufbuild|@connectrpc|@tanstack[\\/]query-core|@tanstack[\\/]react-query)[\\/]/,
+              priority: 30,
+            },
+            {
+              name: "i18n",
+              test: /node_modules[\\/](i18next|react-i18next)[\\/]/,
+              priority: 30,
+            },
+          ],
+        },
+      },
+    },
+  },
   server: {
     proxy: {
       "/api": apiTarget,

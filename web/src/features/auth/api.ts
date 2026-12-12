@@ -6,27 +6,14 @@ import { redirect } from "react-router"
 import { AuthService } from "@/gen/kakopomoci/v1/auth_pb"
 import type { User } from "@/gen/kakopomoci/v1/common_pb"
 
+import { loginUrl } from "./paths"
+
 export type AppContext = {
   queryClient: QueryClient
   transport: Transport
 }
 
-export const LOGIN_PATH = "/prijava"
-
-/** Route id of the panel route. Its loader data is the signed-in user. */
-export const PANEL_ROUTE_ID = "panel"
-
-/** safeNext returns a same-origin path, or "/panel" when the value is not safe. */
-export function safeNext(next: string | null | undefined): string {
-  if (!next || !next.startsWith("/") || next.startsWith("//")) return "/panel"
-  if (next.startsWith("/\\")) return "/panel"
-  return next
-}
-
-export function loginUrl(next?: string): string {
-  if (!next || next === "/panel") return LOGIN_PATH
-  return `${LOGIN_PATH}?next=${encodeURIComponent(next)}`
-}
+export { LOGIN_PATH, PANEL_ROUTE_ID, loginUrl, safeNext } from "./paths"
 
 export function meQueryOptions(transport: Transport) {
   return createQueryOptions(AuthService.method.me, {}, { transport })
