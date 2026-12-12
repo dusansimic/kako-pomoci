@@ -88,36 +88,78 @@ export function buildRoutes(ctx: AppContext): RouteObject[] {
               // Pathless route: errors in pages keep the sidebar.
               errorElement: <RouteError />,
               children: [
-                { index: true, ...placeholder("panel:pages.dashboard.title") },
+                {
+                  index: true,
+                  lazy: async () => ({
+                    Component: (
+                      await import("@/features/panel/pages/dashboard-page")
+                    ).DashboardPage,
+                  }),
+                },
                 {
                   path: "v/:id/lokacije",
-                  ...placeholder("panel:pages.sites.title"),
+                  lazy: async () => ({
+                    Component: (
+                      await import("@/features/panel/pages/sites-page")
+                    ).SitesPage,
+                  }),
                 },
                 {
                   path: "v/:id/potrebe",
-                  ...placeholder("panel:pages.requests.title"),
+                  lazy: async () => ({
+                    Component: (
+                      await import("@/features/panel/pages/requests-page")
+                    ).RequestsPage,
+                  }),
                 },
                 {
                   path: "v/:id/prijem",
-                  ...placeholder("panel:pages.intake.title"),
+                  lazy: async () => ({
+                    Component: (
+                      await import("@/features/panel/pages/intake-page")
+                    ).IntakePage,
+                  }),
                 },
                 {
                   path: "v/:id/zalihe",
-                  ...placeholder("panel:pages.stock.title"),
+                  lazy: async () => ({
+                    Component: (
+                      await import("@/features/panel/pages/stock-page")
+                    ).StockPage,
+                  }),
                 },
                 {
                   path: "v/:id/volonteri",
-                  ...placeholder("panel:pages.volunteers.title"),
+                  lazy: async () => ({
+                    Component: (
+                      await import("@/features/panel/pages/volunteers-page")
+                    ).VolunteersPage,
+                  }),
                 },
                 {
                   path: "vanredne-situacije",
-                  ...placeholder("panel:pages.emergencies.title"),
+                  lazy: async () => ({
+                    Component: (
+                      await import("@/features/panel/pages/emergencies-page")
+                    ).EmergenciesPage,
+                  }),
                 },
                 {
                   path: "lokacije",
-                  ...placeholder("panel:pages.locations.title"),
+                  lazy: async () => ({
+                    Component: (
+                      await import("@/features/panel/pages/locations-page")
+                    ).LocationsPage,
+                  }),
                 },
-                { path: "artikli", ...placeholder("panel:pages.items.title") },
+                {
+                  path: "artikli",
+                  lazy: async () => ({
+                    Component: (
+                      await import("@/features/panel/pages/items-page")
+                    ).ItemsPage,
+                  }),
+                },
                 {
                   path: "nalog",
                   lazy: async () => ({
@@ -131,15 +173,25 @@ export function buildRoutes(ctx: AppContext): RouteObject[] {
                   children: [
                     {
                       path: "korisnici",
-                      ...placeholder("admin:pages.users.title"),
+                      lazy: async () => ({
+                        Component: (await import("@/features/admin/users-page"))
+                          .UsersPage,
+                      }),
                     },
                     {
                       path: "sesije",
-                      ...placeholder("admin:pages.sessions.title"),
+                      lazy: async () => ({
+                        Component: (
+                          await import("@/features/admin/sessions-page")
+                        ).SessionsPage,
+                      }),
                     },
                     {
                       path: "dnevnik",
-                      ...placeholder("admin:pages.audit.title"),
+                      lazy: async () => ({
+                        Component: (await import("@/features/admin/audit-page"))
+                          .AuditPage,
+                      }),
                     },
                   ],
                 },
