@@ -53,6 +53,21 @@ jobs:
           path: backend/coverage.out
           if-no-files-found: ignore
 
+  backend-integration:
+    runs-on: ubuntu-latest # Docker is preinstalled (testcontainers)
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+        with:
+          experimental: true
+      - run: mise run //backend:test:integration
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: backend-integration-coverage
+          path: backend/coverage-integration.out
+          if-no-files-found: ignore
+
   web:
     runs-on: ubuntu-latest
     steps:

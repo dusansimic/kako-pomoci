@@ -3,6 +3,7 @@ node_modules/
 dist/
 coverage/
 coverage.out
+coverage-integration.out
 tmp/
 *.log
 
