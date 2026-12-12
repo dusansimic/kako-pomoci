@@ -28,7 +28,7 @@ func TestHealthz(t *testing.T) {
 
 			rec := httptest.NewRecorder()
 			req := httptest.NewRequest(tt.method, tt.path, nil)
-			httpserver.NewHandler().ServeHTTP(rec, req)
+			httpserver.NewHandler(httpserver.Options{}).ServeHTTP(rec, req)
 
 			if rec.Code != tt.wantStatus {
 				t.Fatalf("status = %d, want %d", rec.Code, tt.wantStatus)
