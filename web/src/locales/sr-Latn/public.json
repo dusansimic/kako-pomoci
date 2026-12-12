@@ -5,5 +5,116 @@
     "help": { "title": "Želim da pomognem" },
     "needHelp": { "title": "Treba mi pomoć" },
     "location": { "title": "Lokacija" }
+  },
+  "home": {
+    "intro": "Izaberite vanrednu situaciju da vidite gde možete da pomognete ili gde možete da potražite pomoć.",
+    "empty": {
+      "title": "Trenutno nema aktivnih vanrednih situacija",
+      "text": "Kada se pojavi nova situacija, ovde ćete videti sve potrebne informacije."
+    },
+    "open": "Otvori",
+    "permanent": {
+      "title": "Stalne lokacije",
+      "text": "Bolnice i druge ustanove koje su dostupne uvek, bez obzira na vanredne situacije.",
+      "empty": "Trenutno nema stalnih lokacija."
+    }
+  },
+  "emergency": {
+    "back": "Sve vanredne situacije",
+    "wantToHelp": "Želim da pomognem",
+    "wantToHelpText": "Mesta za donacije, potrebne stvari i potrebe za volonterima",
+    "needHelp": "Treba mi pomoć",
+    "needHelpText": "Skloništa, bolnice, medicinske tačke i mesta za podelu pomoći",
+    "ended": "Ova vanredna situacija je završena.",
+    "notFound": {
+      "title": "Vanredna situacija nije pronađena",
+      "text": "Proverite adresu ili se vratite na listu aktivnih situacija."
+    }
+  },
+  "help": {
+    "back": "Nazad",
+    "tabs": {
+      "donations": "Donacije",
+      "volunteers": "Volonteri"
+    },
+    "donations": {
+      "intro": "Mesta na kojima se prikupljaju donacije. Mesta sa najhitnijim potrebama su prva.",
+      "searchLabel": "Šta mogu da donesem?",
+      "searchPlaceholder": "Šta mogu da donesem? Na primer: voda",
+      "searchClear": "Obriši pretragu",
+      "searchEmpty": "Nijedno mesto trenutno ne traži „{{query}}“.",
+      "searchResults_one": "{{count}} potreba",
+      "searchResults_few": "{{count}} potrebe",
+      "searchResults_other": "{{count}} potreba",
+      "at": "Mesto: {{name}}"
+    },
+    "volunteers": {
+      "intro": "Gde i kada su potrebni volonteri.",
+      "empty": "Trenutno nema otvorenih potreba za volonterima.",
+      "people": "Potrebno: {{count}}",
+      "skills": "Veštine: {{skills}}",
+      "contact": "Kontakt: {{contact}}",
+      "starts": "Početak: {{when}}",
+      "ends": "Kraj: {{when}}",
+      "location": "Lokacija: {{name}}"
+    }
+  },
+  "needHelp": {
+    "intro": "Skloništa, bolnice, medicinske tačke i mesta za podelu pomoći.",
+    "filterLabel": "Vrsta lokacije",
+    "filterAll": "Sve"
+  },
+  "sites": {
+    "listLabel": "Lista lokacija",
+    "empty": {
+      "title": "Nema lokacija",
+      "text": "Za izabrani filter trenutno nema lokacija.",
+      "reset": "Prikaži sve"
+    },
+    "viewList": "Lista",
+    "viewMap": "Mapa",
+    "viewLabel": "Prikaz",
+    "mapLabel": "Mapa lokacija",
+    "nearMe": "Blizu mene",
+    "nearMeOff": "Isključi blizinu",
+    "nearMeActive": "Sortirano po udaljenosti od vas",
+    "nearMeDenied": "Nije moguće odrediti vašu lokaciju. Proverite dozvolu u pregledaču.",
+    "nearMeUnsupported": "Vaš pregledač ne podržava određivanje lokacije.",
+    "distance": "Udaljenost: {{distance}}",
+    "capacity": "Popunjenost: {{occupancy}} / {{capacity}}",
+    "capacityOnly": "Kapacitet: {{capacity}}",
+    "occupancyOnly": "Smešteno: {{occupancy}}",
+    "openNeeds_one": "{{count}} otvorena potreba",
+    "openNeeds_few": "{{count}} otvorene potrebe",
+    "openNeeds_other": "{{count}} otvorenih potreba",
+    "details": "Detalji",
+    "permanent": "Stalna lokacija"
+  },
+  "location": {
+    "back": "Nazad",
+    "hours": "Radno vreme",
+    "phone": "Telefon",
+    "address": "Adresa",
+    "email": "E-pošta",
+    "website": "Sajt",
+    "openInMaps": "Otvori u mapama",
+    "needs": {
+      "title": "Potrebne stvari",
+      "empty": "Trenutno nema otvorenih potreba za stvarima.",
+      "received": "Primljeno {{received}} od {{needed}} {{unit}}",
+      "receivedOnly": "Primljeno {{received}} {{unit}}",
+      "progressLabel": "Napredak za {{item}}"
+    },
+    "volunteers": {
+      "title": "Potrebni volonteri"
+    },
+    "notFound": {
+      "title": "Lokacija nije pronađena",
+      "text": "Lokacija ne postoji ili više nije deo ove vanredne situacije."
+    }
+  },
+  "state": {
+    "error": "Podaci nisu učitani",
+    "errorText": "Došlo je do greške pri učitavanju. Pokušajte ponovo."
   }
 }
