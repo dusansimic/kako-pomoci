@@ -28,6 +28,8 @@ func run(args []string) error {
 	}
 
 	switch args[0] {
+	case "migrate":
+		return migrate(args[1:])
 	case "serve":
 		return serve()
 	case "help", "-h", "--help":
@@ -40,7 +42,7 @@ func run(args []string) error {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: kakopomoci <command>\n\ncommands:\n  serve    start the HTTP server")
+	fmt.Fprintln(os.Stderr, "usage: kakopomoci <command>\n\ncommands:\n  serve                     start the HTTP server\n  migrate up|down|status   manage database migrations (needs DATABASE_URL)")
 }
 
 func serve() error {

@@ -24,6 +24,7 @@ pitchfork = "2.38" # daemon supervisor
 [daemons.db]
 image = "postgres:18"
 port = { auto = true, base = 15432 } # exports DB_PORT (5432 often taken)
+container_port = 5432 # without it the container port defaults to base
 proxy = false
 env = { POSTGRES_USER = "kp", POSTGRES_PASSWORD = "kp", POSTGRES_DB = "kakopomoci" }
 data_mount = "/var/lib/postgresql" # PG18+ volume path
@@ -83,10 +84,9 @@ run = "buf generate"
 [tasks.sqlc]
 description = "Generate Go code from SQL (sqlc)"
 dir = "backend"
-# Stub until phase P1 adds sqlc.yaml (P1 should also add sources and outputs).
-run = '''
-if [ -f sqlc.yaml ]; then sqlc generate; else echo "sqlc: no sqlc.yaml yet, skipping"; fi
-'''
+sources = ["sqlc.yaml", "sqlc/**/*.sql", "migrations/**/*.sql", "queries/**/*.sql"]
+outputs = ["internal/db/sqlc/**/*"]
+run = "sqlc generate"
 
 [tasks."gen:check"]
 description = "Regenerate code and fail when it differs from the committed code"
@@ -115,7 +115,8 @@ run = 'goose -s create "$usage_name" sql'
 [tasks."db:reset"]
 description = "Roll back all migrations and apply them again"
 daemons = "db"
-run = ["goose reset", "goose up"]
+# The first "goose up" creates the version table, so reset also works on an empty database.
+run = ["goose up", "goose reset", "goose up"]
 
 [tasks.fmt]
 description = "Format Go, proto and web sources"
