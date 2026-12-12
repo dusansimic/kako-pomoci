@@ -1,0 +1,36 @@
+[tasks.dev]
+description = "Vite dev server (port from WEB_PORT, default 5173)"
+depends = ["//:web:install"]
+run = "pnpm exec vite --port \"${WEB_PORT:-5173}\" --strictPort"
+
+[tasks.build]
+description = "Type-check and build the SPA into web/dist"
+depends = ["//:web:install"]
+run = "pnpm build"
+
+[tasks.test]
+description = "Vitest with coverage"
+depends = ["//:web:install"]
+run = '''
+n=$(( $(nproc) - 2 )); [ "$n" -lt 1 ] && n=1  # keep 2 cores free
+pnpm exec vitest run --coverage --maxWorkers="$n"
+'''
+
+[tasks.lint]
+description = "ESLint, Prettier check and tsc"
+depends = ["//:web:install"]
+run = [
+  "pnpm exec eslint .",
+  "pnpm exec prettier --check .",
+  "pnpm exec tsc -b",
+]
+
+[tasks.fmt]
+description = "Format with Prettier"
+depends = ["//:web:install"]
+run = "pnpm exec prettier --write ."
+
+[tasks."fmt:check"]
+description = "Check formatting with Prettier"
+depends = ["//:web:install"]
+run = "pnpm exec prettier --check ."

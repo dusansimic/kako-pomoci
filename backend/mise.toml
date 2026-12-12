@@ -1,0 +1,36 @@
+[tasks."test:unit"]
+description = "Go unit tests (-short, race detector)"
+run = '''
+n=$(( $(nproc) - 2 )); [ "$n" -lt 1 ] && n=1  # keep 2 cores free
+go test -race -short -p "$n" -coverprofile=coverage.out ./...
+'''
+
+[tasks."test:integration"]
+description = "Go integration tests (testcontainers, needs Docker or Podman)"
+run = '''
+n=$(( $(nproc) - 2 )); [ "$n" -lt 1 ] && n=1  # keep 2 cores free
+go test -race -tags integration -p "$n" ./...
+'''
+
+[tasks.lint]
+description = "golangci-lint (linters and formatter check)"
+run = [
+  "golangci-lint run ./...",
+  "golangci-lint fmt --diff ./...",
+]
+
+[tasks.fmt]
+description = "Format Go code (gofumpt, goimports)"
+run = "golangci-lint fmt ./..."
+
+[tasks."fmt:check"]
+description = "Check Go formatting"
+run = "golangci-lint fmt --diff ./..."
+
+[tasks.run]
+description = "Run the API once (no live reload)"
+run = "go run ./cmd/kakopomoci serve"
+
+[tasks.build]
+description = "Build the binary into backend/tmp/"
+run = "go build -trimpath -o tmp/kakopomoci ./cmd/kakopomoci"

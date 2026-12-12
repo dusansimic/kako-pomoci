@@ -1,0 +1,71 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write # buf-action comments
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # buf breaking needs the base branch
+      - uses: jdx/mise-action@v5
+        with:
+          experimental: true
+      - name: Generated code is current
+        run: mise run gen:check
+      - uses: bufbuild/buf-action@v1
+        with:
+          push: false
+      - uses: golangci/golangci-lint-action@v9
+        with:
+          install-mode: none
+          working-directory: backend
+      - name: Web lint (eslint, prettier, tsc)
+        run: mise run //web:lint
+
+  backend-unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+        with:
+          experimental: true
+      - run: mise run //backend:test:unit
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: backend-coverage
+          path: backend/coverage.out
+          if-no-files-found: ignore
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+        with:
+          experimental: true
+      - run: pnpm install --frozen-lockfile
+      - run: mise run //web:test
+      - run: mise run //web:build
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: web-coverage
+          path: web/coverage
+          if-no-files-found: ignore

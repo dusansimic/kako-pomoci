@@ -1,0 +1,18 @@
+syntax = "proto3";
+
+package kakopomoci.v1;
+
+// MetaService exposes build information. It is a placeholder that keeps the
+// code generation pipeline working until the real services are added.
+service MetaService {
+  // GetVersion returns the server version.
+  rpc GetVersion(GetVersionRequest) returns (GetVersionResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message GetVersionRequest {}
+
+message GetVersionResponse {
+  string version = 1;
+}

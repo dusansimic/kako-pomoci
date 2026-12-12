@@ -1,0 +1,162 @@
+monorepo_root = true
+
+[monorepo]
+config_roots = ["backend", "web"]
+
+[settings]
+experimental = true # needed for [daemons]
+lockfile = true
+
+[tools]
+go = "1.27"
+node = "26"
+pnpm = "12"
+buf = "1.76"
+sqlc = "1.31"
+"aqua:pressly/goose" = "3.30"
+protoc-gen-go = "1.36"
+protoc-gen-connect-go = "2.2" # v2 binary => v2 output
+golangci-lint = "2.16"
+air = "1.67"
+pitchfork = "2.38" # daemon supervisor
+"go:golang.org/x/tools/gopls" = "latest"
+
+[daemons.db]
+image = "postgres:18"
+port = { auto = true, base = 15432 } # exports DB_PORT (5432 often taken)
+proxy = false
+env = { POSTGRES_USER = "kp", POSTGRES_PASSWORD = "kp", POSTGRES_DB = "kakopomoci" }
+data_mount = "/var/lib/postgresql" # PG18+ volume path
+ready_cmd = "{{ runtime }} exec {{ container }} pg_isready -U kp -d kakopomoci"
+
+[daemons.api]
+dir = "backend"
+run = "exec air" # air builds cmd/kakopomoci and runs "serve"
+port = { auto = true, base = 18080 } # exports API_PORT
+depends = ["db"]
+
+[daemons.web]
+run = "exec pnpm -C web dev --port $WEB_PORT --strictPort"
+port = { auto = true, base = 15173 } # exports WEB_PORT
+
+[env]
+_.file = { path = ".env", redact = true } # optional, gitignored (Google secrets)
+DATABASE_URL = "postgres://kp:kp@127.0.0.1:{{ env.DB_PORT }}/kakopomoci?sslmode=disable"
+GOOSE_DRIVER = "postgres"
+GOOSE_DBSTRING = "{{ env.DATABASE_URL }}"
+GOOSE_MIGRATION_DIR = "{{ config_root }}/backend/migrations"
+PUBLIC_BASE_URL = "http://localhost:{{ env.WEB_PORT }}"
+COOKIE_SECURE = "false"
+
+# ---------------------------------------------------------------- tasks
+
+[tasks.setup]
+description = "Install tools and dependencies"
+run = [
+  "mise install",
+  "pnpm install --frozen-lockfile",
+  "go -C backend mod download",
+]
+
+[tasks."web:install"]
+description = "Install web dependencies (skipped when up to date)"
+hide = true
+sources = ["pnpm-lock.yaml", "pnpm-workspace.yaml", "web/package.json"]
+outputs = ["node_modules/.modules.yaml"]
+run = "pnpm install --frozen-lockfile"
+
+[tasks.dev]
+description = "Start db, api and web daemons"
+run = ["mise daemons start db api web", "mise daemons urls"]
+
+[tasks."dev:stop"]
+description = "Stop db, api and web daemons"
+run = "mise daemons stop db api web"
+
+[tasks.gen]
+description = "Generate Go and TS code from protobuf (buf)"
+depends = ["web:install"]
+sources = ["proto/**/*.proto", "buf.yaml", "buf.gen.yaml", "buf.lock"]
+outputs = ["backend/gen/**/*", "web/src/gen/**/*"]
+run = "buf generate"
+
+[tasks.sqlc]
+description = "Generate Go code from SQL (sqlc)"
+dir = "backend"
+# Stub until phase P1 adds sqlc.yaml (P1 should also add sources and outputs).
+run = '''
+if [ -f sqlc.yaml ]; then sqlc generate; else echo "sqlc: no sqlc.yaml yet, skipping"; fi
+'''
+
+[tasks."gen:check"]
+description = "Regenerate code and fail when it differs from the committed code"
+run = [
+  "mise run --force gen",
+  "mise run --force sqlc",
+  "git diff --exit-code -- backend/gen web/src/gen backend/internal/db/sqlc",
+  "test -z \"$(git ls-files --others --exclude-standard -- backend/gen web/src/gen backend/internal/db/sqlc)\"",
+]
+
+[tasks."db:migrate"]
+description = "Apply all migrations (goose up)"
+daemons = "db"
+run = "goose up"
+
+[tasks."db:down"]
+description = "Roll back the last migration (goose down)"
+daemons = "db"
+run = "goose down"
+
+[tasks."db:new"]
+description = "Create a new SQL migration: mise run db:new <name>"
+usage = 'arg "<name>" help="Migration name, for example add_users"'
+run = 'goose -s create "$usage_name" sql'
+
+[tasks."db:reset"]
+description = "Roll back all migrations and apply them again"
+daemons = "db"
+run = ["goose reset", "goose up"]
+
+[tasks.fmt]
+description = "Format Go, proto and web sources"
+depends = ["//backend:fmt", "fmt:proto", "//web:fmt"]
+
+[tasks."fmt:proto"]
+description = "Format protobuf files"
+run = "buf format -w"
+
+[tasks."fmt:check"]
+description = "Check formatting without changing files"
+depends = ["//backend:fmt:check", "fmt:proto:check", "//web:fmt:check"]
+
+[tasks."fmt:proto:check"]
+description = "Check protobuf formatting"
+run = "buf format -d --exit-code"
+
+[tasks."lint:proto"]
+description = "Lint protobuf files"
+run = "buf lint"
+
+[tasks.lint]
+description = "Run all linters"
+depends = ["//backend:lint", "lint:proto", "//web:lint"]
+
+[tasks.test]
+description = "Run all tests (unit, integration, web)"
+depends = ["//backend:test:unit", "//backend:test:integration", "//web:test"]
+
+[tasks.check]
+description = "Everything CI checks locally"
+depends = ["gen:check", "fmt:check", "lint", "test"]
+# Skips while main has no buf module yet (first PR).
+run = '''
+if git cat-file -e main:buf.yaml 2>/dev/null; then
+  buf breaking --against '.git#branch=main'
+else
+  echo "buf breaking: main has no buf.yaml yet, skipping"
+fi
+'''
+
+[tasks.image]
+description = "Build the container image (stub until phase P8)"
+run = 'echo "image: deploy/Containerfile does not exist yet (phase P8)"'
