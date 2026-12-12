@@ -1,0 +1,9 @@
+{
+  "pages": {
+    "home": { "title": "Aktivne vanredne situacije" },
+    "emergency": { "title": "Vanredna situacija" },
+    "help": { "title": "Želim da pomognem" },
+    "needHelp": { "title": "Treba mi pomoć" },
+    "location": { "title": "Lokacija" }
+  }
+}

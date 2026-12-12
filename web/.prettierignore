@@ -3,3 +3,4 @@ coverage/
 dist/
 src/gen/
 pnpm-lock.yaml
+public/maplibre-gl-*.mjs

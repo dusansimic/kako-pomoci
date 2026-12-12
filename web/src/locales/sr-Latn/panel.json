@@ -1,0 +1,62 @@
+{
+  "nav": {
+    "home": "Pregled",
+    "general": "Opšte",
+    "emergencies": "Vanredne situacije",
+    "locations": "Sve lokacije",
+    "items": "Artikli",
+    "emergency": "Aktivna situacija",
+    "sites": "Lokacije situacije",
+    "requests": "Potrebe",
+    "intake": "Prijem donacija",
+    "stock": "Zalihe",
+    "volunteers": "Volonteri",
+    "toggle": "Prikaži ili sakrij meni",
+    "openPublic": "Javni portal"
+  },
+  "user": {
+    "account": "Moj nalog",
+    "logout": "Odjava",
+    "menu": "Korisnički meni"
+  },
+  "pages": {
+    "dashboard": { "title": "Pregled" },
+    "emergencies": { "title": "Vanredne situacije" },
+    "locations": { "title": "Lokacije" },
+    "items": { "title": "Artikli" },
+    "sites": { "title": "Lokacije situacije" },
+    "requests": { "title": "Potrebe" },
+    "intake": { "title": "Prijem donacija" },
+    "stock": { "title": "Zalihe" },
+    "volunteers": { "title": "Volonteri" }
+  },
+  "account": {
+    "title": "Moj nalog",
+    "profile": "Podaci o nalogu",
+    "password": {
+      "title": "Promena lozinke",
+      "current": "Trenutna lozinka",
+      "new": "Nova lozinka",
+      "confirm": "Ponovite novu lozinku",
+      "revokeOthers": "Odjavi me sa svih ostalih uređaja",
+      "submit": "Promeni lozinku",
+      "success": "Lozinka je promenjena.",
+      "noPassword": "Ovaj nalog se prijavljuje preko Google naloga i nema lozinku."
+    },
+    "sessions": {
+      "title": "Moje sesije",
+      "empty": "Nema aktivnih sesija.",
+      "current": "Ova sesija",
+      "lastSeen": "Poslednja aktivnost: {{when}}",
+      "created": "Počela: {{when}}",
+      "revoke": "Opozovi",
+      "revoked": "Sesija je opozvana.",
+      "revokedAt": "Opozvana"
+    },
+    "validation": {
+      "required": "Polje je obavezno.",
+      "min": "Lozinka mora imati najmanje {{count}} znakova.",
+      "mismatch": "Lozinke se ne poklapaju."
+    }
+  }
+}
