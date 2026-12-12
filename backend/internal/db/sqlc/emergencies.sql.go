@@ -61,27 +61,32 @@ func (q *Queries) AttachLocation(ctx context.Context, arg AttachLocationParams) 
 
 const countDonationsPerDay = `-- name: CountDonationsPerDay :many
 SELECT (current_date - g.n)::date AS day, COALESCE(c.total, 0)::bigint AS donations
-FROM generate_series(0, 13) AS g (n)
+FROM generate_series(0, $1::int - 1) AS g (n)
 LEFT JOIN (
     SELECT occurred_at::date AS day, count(*) AS total
     FROM stock_movements
-    WHERE emergency_id = $1
+    WHERE emergency_id = $2
       AND kind = 'donation_in'
-      AND occurred_at >= current_date - 13
+      AND occurred_at >= current_date - ($1::int - 1)
     GROUP BY 1
 ) c ON c.day = current_date - g.n
 ORDER BY day
 `
+
+type CountDonationsPerDayParams struct {
+	Days        int32
+	EmergencyID uuid.UUID
+}
 
 type CountDonationsPerDayRow struct {
 	Day       time.Time
 	Donations int64
 }
 
-// Donations per day for the last 14 days (days without donations give 0).
+// Donations per day for the last N days (parameter days) (days without donations give 0).
 // Days are cut in the database session time zone (UTC by default).
-func (q *Queries) CountDonationsPerDay(ctx context.Context, emergencyID uuid.UUID) ([]CountDonationsPerDayRow, error) {
-	rows, err := q.db.Query(ctx, countDonationsPerDay, emergencyID)
+func (q *Queries) CountDonationsPerDay(ctx context.Context, arg CountDonationsPerDayParams) ([]CountDonationsPerDayRow, error) {
+	rows, err := q.db.Query(ctx, countDonationsPerDay, arg.Days, arg.EmergencyID)
 	if err != nil {
 		return nil, err
 	}
@@ -171,11 +176,12 @@ func (q *Queries) CountSitesByStatus(ctx context.Context, emergencyID uuid.UUID)
 const createEmergency = `-- name: CreateEmergency :one
 INSERT INTO emergencies (
     slug, title, summary, description, kind, status,
-    center_lat, center_lng, default_zoom, started_at, created_by
+    center_lat, center_lng, default_zoom, started_at, ended_at, created_by
 ) VALUES (
     $1, $2, $3, $4, $5, $6,
     $7, $8, $9, COALESCE($10::timestamptz, now()),
-    $11
+    $11::timestamptz,
+    $12
 )
 RETURNING id, slug, title, summary, description, kind, status, center_lat, center_lng, default_zoom, started_at, ended_at, created_by, created_at, updated_at
 `
@@ -191,6 +197,7 @@ type CreateEmergencyParams struct {
 	CenterLng   float64
 	DefaultZoom int32
 	StartedAt   *time.Time
+	EndedAt     *time.Time
 	CreatedBy   *uuid.UUID
 }
 
@@ -206,6 +213,7 @@ func (q *Queries) CreateEmergency(ctx context.Context, arg CreateEmergencyParams
 		arg.CenterLng,
 		arg.DefaultZoom,
 		arg.StartedAt,
+		arg.EndedAt,
 		arg.CreatedBy,
 	)
 	var i Emergency
@@ -439,6 +447,7 @@ SELECT
     el.capacity,
     el.occupancy,
     el.updated_at AS site_updated_at,
+    el.updated_by AS site_updated_by,
     (SELECT count(*) FROM supply_requests r
       WHERE r.emergency_id = el.emergency_id AND r.location_id = l.id AND r.status = 'open')::bigint AS open_requests,
     (SELECT count(*) FROM supply_requests r
@@ -447,12 +456,14 @@ SELECT
 FROM emergency_locations el
 JOIN locations l ON l.id = el.location_id
 WHERE el.emergency_id = $1
-  AND (cardinality($2::location_kind[]) = 0 OR l.kind = ANY($2::location_kind[]))
+  AND ($2::uuid IS NULL OR el.location_id = $2::uuid)
+  AND (cardinality($3::location_kind[]) = 0 OR l.kind = ANY($3::location_kind[]))
 ORDER BY l.name, l.id
 `
 
 type ListEmergencySitesParams struct {
 	EmergencyID uuid.UUID
+	LocationID  *uuid.UUID
 	Kinds       []LocationKind
 }
 
@@ -479,6 +490,7 @@ type ListEmergencySitesRow struct {
 	Capacity       *int32
 	Occupancy      *int32
 	SiteUpdatedAt  time.Time
+	SiteUpdatedBy  *uuid.UUID
 	OpenRequests   int64
 	UrgentRequests int64
 }
@@ -486,7 +498,7 @@ type ListEmergencySitesRow struct {
 // Panel screen "sites of an emergency": location + site data + request counts
 // in one query (internal_note included; panel only).
 func (q *Queries) ListEmergencySites(ctx context.Context, arg ListEmergencySitesParams) ([]ListEmergencySitesRow, error) {
-	rows, err := q.db.Query(ctx, listEmergencySites, arg.EmergencyID, arg.Kinds)
+	rows, err := q.db.Query(ctx, listEmergencySites, arg.EmergencyID, arg.LocationID, arg.Kinds)
 	if err != nil {
 		return nil, err
 	}
@@ -517,6 +529,7 @@ func (q *Queries) ListEmergencySites(ctx context.Context, arg ListEmergencySites
 			&i.Capacity,
 			&i.Occupancy,
 			&i.SiteUpdatedAt,
+			&i.SiteUpdatedBy,
 			&i.OpenRequests,
 			&i.UrgentRequests,
 		); err != nil {
@@ -582,9 +595,10 @@ UPDATE emergencies SET
     center_lat   = $6,
     center_lng   = $7,
     default_zoom = $8,
-    started_at   = $9,
+    started_at   = COALESCE($9::timestamptz, started_at),
+    ended_at     = $10::timestamptz,
     updated_at   = now()
-WHERE id = $10
+WHERE id = $11
 RETURNING id, slug, title, summary, description, kind, status, center_lat, center_lng, default_zoom, started_at, ended_at, created_by, created_at, updated_at
 `
 
@@ -597,7 +611,8 @@ type UpdateEmergencyParams struct {
 	CenterLat   float64
 	CenterLng   float64
 	DefaultZoom int32
-	StartedAt   time.Time
+	StartedAt   *time.Time
+	EndedAt     *time.Time
 	ID          uuid.UUID
 }
 
@@ -612,6 +627,7 @@ func (q *Queries) UpdateEmergency(ctx context.Context, arg UpdateEmergencyParams
 		arg.CenterLng,
 		arg.DefaultZoom,
 		arg.StartedAt,
+		arg.EndedAt,
 		arg.ID,
 	)
 	var i Emergency

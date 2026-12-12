@@ -108,26 +108,33 @@ describe("help page", () => {
 
   it("volunteers tab lists volunteer needs", async () => {
     const user = userEvent.setup()
-    const { transport } = fakePublicBackend({
+    const { transport, calls } = fakePublicBackend({
       sites: sites(),
-      details: {
-        hub: {
-          volunteerNeeds: [
-            makeVolunteerNeed({
-              id: "v1",
-              title: "Pakovanje paketa",
-              locationId: "hub",
-              people: 5,
-              contact: "064 123 4567",
-            }),
-          ],
-        },
-      },
+      volunteerNeeds: [
+        makeVolunteerNeed({
+          id: "v1",
+          title: "Pakovanje paketa",
+          locationId: "hub",
+          people: 5,
+          contact: "064 123 4567",
+        }),
+        makeVolunteerNeed({
+          id: "v2",
+          title: "Dežurstvo na telefonu",
+          contact: "Ana",
+        }),
+      ],
     })
     renderApp({ transport, route: ROUTE })
     await screen.findAllByTestId("site-list-item")
     await user.click(screen.getByTestId("tab-volunteers"))
-    const need = await screen.findByTestId("volunteer-need-item")
+    const needs = await screen.findAllByTestId("volunteer-need-item")
+    // The needs come from one request; a need without a location is listed too.
+    expect(needs).toHaveLength(2)
+    expect(calls.listVolunteerNeeds).toHaveLength(1)
+    expect(calls.getLocation).toHaveLength(0)
+    expect(needs[1]).toHaveTextContent("Dežurstvo na telefonu")
+    const need = needs[0]
     expect(need).toHaveTextContent("Pakovanje paketa")
     expect(need).toHaveTextContent("Potrebno: 5")
     expect(need).toHaveTextContent("Centar za volontere")

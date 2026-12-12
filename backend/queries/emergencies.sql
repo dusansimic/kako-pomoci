@@ -1,10 +1,11 @@
 -- name: CreateEmergency :one
 INSERT INTO emergencies (
     slug, title, summary, description, kind, status,
-    center_lat, center_lng, default_zoom, started_at, created_by
+    center_lat, center_lng, default_zoom, started_at, ended_at, created_by
 ) VALUES (
     @slug, @title, @summary, @description, @kind, @status,
     @center_lat, @center_lng, @default_zoom, COALESCE(sqlc.narg('started_at')::timestamptz, now()),
+    sqlc.narg('ended_at')::timestamptz,
     sqlc.narg('created_by')
 )
 RETURNING *;
@@ -36,7 +37,8 @@ UPDATE emergencies SET
     center_lat   = @center_lat,
     center_lng   = @center_lng,
     default_zoom = @default_zoom,
-    started_at   = @started_at,
+    started_at   = COALESCE(sqlc.narg('started_at')::timestamptz, started_at),
+    ended_at     = sqlc.narg('ended_at')::timestamptz,
     updated_at   = now()
 WHERE id = @id
 RETURNING *;
@@ -87,17 +89,17 @@ WHERE emergency_id = @emergency_id
 GROUP BY status
 ORDER BY status;
 
--- Donations per day for the last 14 days (days without donations give 0).
+-- Donations per day for the last N days (parameter days) (days without donations give 0).
 -- Days are cut in the database session time zone (UTC by default).
 -- name: CountDonationsPerDay :many
 SELECT (current_date - g.n)::date AS day, COALESCE(c.total, 0)::bigint AS donations
-FROM generate_series(0, 13) AS g (n)
+FROM generate_series(0, sqlc.arg(days)::int - 1) AS g (n)
 LEFT JOIN (
     SELECT occurred_at::date AS day, count(*) AS total
     FROM stock_movements
     WHERE emergency_id = @emergency_id
       AND kind = 'donation_in'
-      AND occurred_at >= current_date - 13
+      AND occurred_at >= current_date - (sqlc.arg(days)::int - 1)
     GROUP BY 1
 ) c ON c.day = current_date - g.n
 ORDER BY day;
@@ -141,6 +143,7 @@ SELECT
     el.capacity,
     el.occupancy,
     el.updated_at AS site_updated_at,
+    el.updated_by AS site_updated_by,
     (SELECT count(*) FROM supply_requests r
       WHERE r.emergency_id = el.emergency_id AND r.location_id = l.id AND r.status = 'open')::bigint AS open_requests,
     (SELECT count(*) FROM supply_requests r
@@ -149,5 +152,6 @@ SELECT
 FROM emergency_locations el
 JOIN locations l ON l.id = el.location_id
 WHERE el.emergency_id = @emergency_id
+  AND (sqlc.narg('location_id')::uuid IS NULL OR el.location_id = sqlc.narg('location_id')::uuid)
   AND (cardinality(@kinds::location_kind[]) = 0 OR l.kind = ANY(@kinds::location_kind[]))
 ORDER BY l.name, l.id;

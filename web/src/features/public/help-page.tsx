@@ -101,10 +101,18 @@ function HelpContent({
     [search.data]
   )
 
-  const volunteers = useVolunteerNeeds(emergency.id, allSites)
+  const volunteers = useVolunteerNeeds(emergency.id)
+  const volunteerNeeds = useMemo(
+    () => volunteers.data?.needs ?? [],
+    [volunteers.data]
+  )
+  const sitesById = useMemo(
+    () => new Map(allSites.map((s) => [s.location?.id, s])),
+    [allSites]
+  )
   const volunteerSiteIds = useMemo(
-    () => new Set(volunteers.entries.map((e) => e.site.location?.id)),
-    [volunteers.entries]
+    () => new Set(volunteerNeeds.map((n) => n.locationId)),
+    [volunteerNeeds]
   )
 
   // Map markers follow the visible list.
@@ -250,24 +258,32 @@ function HelpContent({
             error={sitesQuery.error}
             onRetry={() => void sitesQuery.refetch()}
           />
-        ) : volunteers.error ? (
-          <ErrorState error={volunteers.error} onRetry={volunteers.refetch} />
+        ) : volunteers.isError ? (
+          <ErrorState
+            error={volunteers.error}
+            onRetry={() => void volunteers.refetch()}
+          />
         ) : sitesQuery.isPending || volunteers.isPending ? (
           <ListSkeleton rows={3} />
-        ) : volunteers.entries.length === 0 ? (
+        ) : volunteerNeeds.length === 0 ? (
           <EmptyState title={t("public:help.volunteers.empty")} />
         ) : (
           <ul className="flex flex-col gap-3" data-testid="volunteer-needs">
-            {volunteers.entries.map(({ need, site }) => (
-              <VolunteerNeedItem
-                key={need.id}
-                need={need}
-                locationName={site.location?.name}
-                onSelectLocation={() =>
-                  setSelectedId(site.location?.id ?? null)
-                }
-              />
-            ))}
+            {volunteerNeeds.map((need) => {
+              const site = sitesById.get(need.locationId)
+              return (
+                <VolunteerNeedItem
+                  key={need.id}
+                  need={need}
+                  locationName={site?.location?.name}
+                  onSelectLocation={
+                    site
+                      ? () => setSelectedId(site.location?.id ?? null)
+                      : undefined
+                  }
+                />
+              )
+            })}
           </ul>
         )}
       </div>

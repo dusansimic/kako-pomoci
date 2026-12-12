@@ -9,7 +9,10 @@ INSERT INTO volunteer_needs (
 RETURNING *;
 
 -- name: GetVolunteerNeed :one
-SELECT * FROM volunteer_needs WHERE id = @id;
+SELECT v.*, l.name AS location_name
+FROM volunteer_needs v
+LEFT JOIN locations l ON l.id = v.location_id
+WHERE v.id = @id;
 
 -- One query for the panel screen: need + location name. Keyset on id.
 -- name: ListVolunteerNeeds :many
@@ -17,7 +20,8 @@ SELECT v.*, l.name AS location_name
 FROM volunteer_needs v
 LEFT JOIN locations l ON l.id = v.location_id
 WHERE v.emergency_id = @emergency_id
-  AND (sqlc.narg('status')::volunteer_need_status IS NULL OR v.status = sqlc.narg('status')::volunteer_need_status)
+  AND (sqlc.narg('location_id')::uuid IS NULL OR v.location_id = sqlc.narg('location_id')::uuid)
+  AND (cardinality(@statuses::volunteer_need_status[]) = 0 OR v.status = ANY(@statuses::volunteer_need_status[]))
   AND (sqlc.narg('after_id')::uuid IS NULL OR v.id < sqlc.narg('after_id')::uuid)
 ORDER BY v.id DESC
 LIMIT @lim;

@@ -31,13 +31,14 @@ SELECT
     m.item_id,
     i.name AS item_name,
     i.unit AS item_unit,
+    i.category_id,
     sum(m.quantity)::numeric(12, 2) AS quantity
 FROM stock_movements m
 JOIN locations l ON l.id = m.location_id
 JOIN supply_items i ON i.id = m.item_id
 WHERE m.emergency_id = @emergency_id
   AND (sqlc.narg('location_id')::uuid IS NULL OR m.location_id = sqlc.narg('location_id')::uuid)
-GROUP BY m.location_id, l.name, m.item_id, i.name, i.unit
+GROUP BY m.location_id, l.name, m.item_id, i.name, i.unit, i.category_id
 HAVING @include_zero::bool OR sum(m.quantity) <> 0
 ORDER BY l.name, i.name;
 
@@ -57,7 +58,7 @@ LEFT JOIN users u ON u.id = m.recorded_by
 WHERE m.emergency_id = @emergency_id
   AND (sqlc.narg('location_id')::uuid IS NULL OR m.location_id = sqlc.narg('location_id')::uuid)
   AND (sqlc.narg('item_id')::uuid IS NULL OR m.item_id = sqlc.narg('item_id')::uuid)
-  AND (sqlc.narg('kind')::movement_kind IS NULL OR m.kind = sqlc.narg('kind')::movement_kind)
+  AND (cardinality(@kinds::movement_kind[]) = 0 OR m.kind = ANY(@kinds::movement_kind[]))
   AND (sqlc.narg('after_occurred_at')::timestamptz IS NULL
        OR (m.occurred_at, m.id) < (sqlc.narg('after_occurred_at')::timestamptz, sqlc.narg('after_id')::uuid))
 ORDER BY m.occurred_at DESC, m.id DESC
@@ -65,3 +66,17 @@ LIMIT @lim;
 
 -- name: ListTransferMovements :many
 SELECT * FROM stock_movements WHERE transfer_group_id = @transfer_group_id ORDER BY quantity;
+
+-- One movement with names (response of RecordMovement and Transfer).
+-- name: GetStockMovement :one
+SELECT
+    m.*,
+    l.name AS location_name,
+    i.name AS item_name,
+    i.unit AS item_unit,
+    u.username AS recorded_by_username
+FROM stock_movements m
+JOIN locations l ON l.id = m.location_id
+JOIN supply_items i ON i.id = m.item_id
+LEFT JOIN users u ON u.id = m.recorded_by
+WHERE m.id = @id;

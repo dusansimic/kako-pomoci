@@ -20,13 +20,14 @@ SELECT
     m.item_id,
     i.name AS item_name,
     i.unit AS item_unit,
+    i.category_id,
     sum(m.quantity)::numeric(12, 2) AS quantity
 FROM stock_movements m
 JOIN locations l ON l.id = m.location_id
 JOIN supply_items i ON i.id = m.item_id
 WHERE m.emergency_id = $1
   AND ($2::uuid IS NULL OR m.location_id = $2::uuid)
-GROUP BY m.location_id, l.name, m.item_id, i.name, i.unit
+GROUP BY m.location_id, l.name, m.item_id, i.name, i.unit, i.category_id
 HAVING $3::bool OR sum(m.quantity) <> 0
 ORDER BY l.name, i.name
 `
@@ -43,6 +44,7 @@ type GetStockRow struct {
 	ItemID       uuid.UUID
 	ItemName     string
 	ItemUnit     string
+	CategoryID   uuid.UUID
 	Quantity     decimal.Decimal
 }
 
@@ -63,6 +65,7 @@ func (q *Queries) GetStock(ctx context.Context, arg GetStockParams) ([]GetStockR
 			&i.ItemID,
 			&i.ItemName,
 			&i.ItemUnit,
+			&i.CategoryID,
 			&i.Quantity,
 		); err != nil {
 			return nil, err
@@ -92,6 +95,66 @@ func (q *Queries) GetStockBalance(ctx context.Context, arg GetStockBalanceParams
 	var balance decimal.Decimal
 	err := row.Scan(&balance)
 	return balance, err
+}
+
+const getStockMovement = `-- name: GetStockMovement :one
+SELECT
+    m.id, m.emergency_id, m.location_id, m.item_id, m.kind, m.quantity, m.occurred_at, m.donor_name, m.recipient, m.note, m.transfer_group_id, m.recorded_by, m.created_at,
+    l.name AS location_name,
+    i.name AS item_name,
+    i.unit AS item_unit,
+    u.username AS recorded_by_username
+FROM stock_movements m
+JOIN locations l ON l.id = m.location_id
+JOIN supply_items i ON i.id = m.item_id
+LEFT JOIN users u ON u.id = m.recorded_by
+WHERE m.id = $1
+`
+
+type GetStockMovementRow struct {
+	ID                 uuid.UUID
+	EmergencyID        uuid.UUID
+	LocationID         uuid.UUID
+	ItemID             uuid.UUID
+	Kind               MovementKind
+	Quantity           decimal.Decimal
+	OccurredAt         time.Time
+	DonorName          *string
+	Recipient          *string
+	Note               string
+	TransferGroupID    *uuid.UUID
+	RecordedBy         *uuid.UUID
+	CreatedAt          time.Time
+	LocationName       string
+	ItemName           string
+	ItemUnit           string
+	RecordedByUsername *string
+}
+
+// One movement with names (response of RecordMovement and Transfer).
+func (q *Queries) GetStockMovement(ctx context.Context, id uuid.UUID) (GetStockMovementRow, error) {
+	row := q.db.QueryRow(ctx, getStockMovement, id)
+	var i GetStockMovementRow
+	err := row.Scan(
+		&i.ID,
+		&i.EmergencyID,
+		&i.LocationID,
+		&i.ItemID,
+		&i.Kind,
+		&i.Quantity,
+		&i.OccurredAt,
+		&i.DonorName,
+		&i.Recipient,
+		&i.Note,
+		&i.TransferGroupID,
+		&i.RecordedBy,
+		&i.CreatedAt,
+		&i.LocationName,
+		&i.ItemName,
+		&i.ItemUnit,
+		&i.RecordedByUsername,
+	)
+	return i, err
 }
 
 const insertStockMovement = `-- name: InsertStockMovement :one
@@ -170,7 +233,7 @@ LEFT JOIN users u ON u.id = m.recorded_by
 WHERE m.emergency_id = $1
   AND ($2::uuid IS NULL OR m.location_id = $2::uuid)
   AND ($3::uuid IS NULL OR m.item_id = $3::uuid)
-  AND ($4::movement_kind IS NULL OR m.kind = $4::movement_kind)
+  AND (cardinality($4::movement_kind[]) = 0 OR m.kind = ANY($4::movement_kind[]))
   AND ($5::timestamptz IS NULL
        OR (m.occurred_at, m.id) < ($5::timestamptz, $6::uuid))
 ORDER BY m.occurred_at DESC, m.id DESC
@@ -181,7 +244,7 @@ type ListStockMovementsParams struct {
 	EmergencyID     uuid.UUID
 	LocationID      *uuid.UUID
 	ItemID          *uuid.UUID
-	Kind            *MovementKind
+	Kinds           []MovementKind
 	AfterOccurredAt *time.Time
 	AfterID         *uuid.UUID
 	Lim             int32
@@ -214,7 +277,7 @@ func (q *Queries) ListStockMovements(ctx context.Context, arg ListStockMovements
 		arg.EmergencyID,
 		arg.LocationID,
 		arg.ItemID,
-		arg.Kind,
+		arg.Kinds,
 		arg.AfterOccurredAt,
 		arg.AfterID,
 		arg.Lim,

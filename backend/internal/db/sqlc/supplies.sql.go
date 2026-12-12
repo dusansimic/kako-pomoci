@@ -201,6 +201,7 @@ func (q *Queries) GetSupplyItem(ctx context.Context, id uuid.UUID) (SupplyItem, 
 const getSupplyRequest = `-- name: GetSupplyRequest :one
 SELECT
     r.id, r.emergency_id, r.location_id, r.item_id, r.quantity_needed, r.priority, r.status, r.public_note, r.created_by, r.created_at, r.updated_at,
+    i.category_id,
     i.name AS item_name,
     i.unit AS item_unit,
     l.name AS location_name,
@@ -229,6 +230,7 @@ type GetSupplyRequestRow struct {
 	CreatedBy      *uuid.UUID
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
+	CategoryID     uuid.UUID
 	ItemName       string
 	ItemUnit       string
 	LocationName   string
@@ -251,6 +253,7 @@ func (q *Queries) GetSupplyRequest(ctx context.Context, id uuid.UUID) (GetSupply
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.CategoryID,
 		&i.ItemName,
 		&i.ItemUnit,
 		&i.LocationName,
@@ -367,6 +370,7 @@ func (q *Queries) ListSupplyItems(ctx context.Context, arg ListSupplyItemsParams
 const listSupplyRequests = `-- name: ListSupplyRequests :many
 SELECT
     r.id, r.emergency_id, r.location_id, r.item_id, r.quantity_needed, r.priority, r.status, r.public_note, r.created_by, r.created_at, r.updated_at,
+    i.category_id,
     i.name AS item_name,
     i.unit AS item_unit,
     l.name AS location_name,
@@ -382,18 +386,20 @@ LEFT JOIN LATERAL (
 ) rec ON true
 WHERE r.emergency_id = $1
   AND ($2::uuid IS NULL OR r.location_id = $2::uuid)
-  AND ($3::request_status IS NULL OR r.status = $3::request_status)
-  AND ($4::priority IS NULL OR r.priority = $4::priority)
-  AND ($5::uuid IS NULL OR r.id < $5::uuid)
+  AND ($3::uuid IS NULL OR r.item_id = $3::uuid)
+  AND (cardinality($4::request_status[]) = 0 OR r.status = ANY($4::request_status[]))
+  AND (cardinality($5::priority[]) = 0 OR r.priority = ANY($5::priority[]))
+  AND ($6::uuid IS NULL OR r.id < $6::uuid)
 ORDER BY r.id DESC
-LIMIT $6
+LIMIT $7
 `
 
 type ListSupplyRequestsParams struct {
 	EmergencyID uuid.UUID
 	LocationID  *uuid.UUID
-	Status      *RequestStatus
-	Priority    *Priority
+	ItemID      *uuid.UUID
+	Statuses    []RequestStatus
+	Priorities  []Priority
 	AfterID     *uuid.UUID
 	Lim         int32
 }
@@ -410,6 +416,7 @@ type ListSupplyRequestsRow struct {
 	CreatedBy      *uuid.UUID
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
+	CategoryID     uuid.UUID
 	ItemName       string
 	ItemUnit       string
 	LocationName   string
@@ -421,8 +428,9 @@ func (q *Queries) ListSupplyRequests(ctx context.Context, arg ListSupplyRequests
 	rows, err := q.db.Query(ctx, listSupplyRequests,
 		arg.EmergencyID,
 		arg.LocationID,
-		arg.Status,
-		arg.Priority,
+		arg.ItemID,
+		arg.Statuses,
+		arg.Priorities,
 		arg.AfterID,
 		arg.Lim,
 	)
@@ -445,6 +453,7 @@ func (q *Queries) ListSupplyRequests(ctx context.Context, arg ListSupplyRequests
 			&i.CreatedBy,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.CategoryID,
 			&i.ItemName,
 			&i.ItemUnit,
 			&i.LocationName,
@@ -461,7 +470,6 @@ func (q *Queries) ListSupplyRequests(ctx context.Context, arg ListSupplyRequests
 }
 
 const mergeCancelConflictingRequests = `-- name: MergeCancelConflictingRequests :execrows
-
 UPDATE supply_requests s SET status = 'cancelled', updated_at = now()
 WHERE s.item_id = $1 AND s.status = 'open'
   AND EXISTS (
@@ -476,16 +484,48 @@ type MergeCancelConflictingRequestsParams struct {
 	TargetID uuid.UUID
 }
 
+func (q *Queries) MergeCancelConflictingRequests(ctx context.Context, arg MergeCancelConflictingRequestsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, mergeCancelConflictingRequests, arg.SourceID, arg.TargetID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const mergeFoldConflictingRequests = `-- name: MergeFoldConflictingRequests :execrows
+
+UPDATE supply_requests t SET
+    quantity_needed = CASE
+        WHEN t.quantity_needed IS NULL OR s.quantity_needed IS NULL THEN NULL
+        ELSE t.quantity_needed + s.quantity_needed
+    END,
+    priority   = LEAST(t.priority, s.priority),
+    updated_at = now()
+FROM supply_requests s
+WHERE s.item_id = $1 AND s.status = 'open'
+  AND t.item_id = $2 AND t.status = 'open'
+  AND t.emergency_id = s.emergency_id AND t.location_id = s.location_id
+`
+
+type MergeFoldConflictingRequestsParams struct {
+	SourceID uuid.UUID
+	TargetID uuid.UUID
+}
+
 // MergeItems (admin), run in ONE transaction, in this order:
+//  0. MergeFoldConflictingRequests
 //  1. MergeCancelConflictingRequests  (the partial unique index allows one open
 //     request per emergency+location+item; the source's duplicate is cancelled)
 //  2. MergeMoveRequests
 //  3. MergeMoveMovements
-//  4. DeleteSupplyItem (source)
+//  4. ArchiveSupplyItem (source)
 //
 // Unit mismatch between items is for the service to reject or accept.
-func (q *Queries) MergeCancelConflictingRequests(ctx context.Context, arg MergeCancelConflictingRequestsParams) (int64, error) {
-	result, err := q.db.Exec(ctx, mergeCancelConflictingRequests, arg.SourceID, arg.TargetID)
+// Step 0: fold the source's open request into the target's open request at the
+// same site: quantities add up (NULL = any amount wins), the more urgent
+// priority wins.
+func (q *Queries) MergeFoldConflictingRequests(ctx context.Context, arg MergeFoldConflictingRequestsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, mergeFoldConflictingRequests, arg.SourceID, arg.TargetID)
 	if err != nil {
 		return 0, err
 	}

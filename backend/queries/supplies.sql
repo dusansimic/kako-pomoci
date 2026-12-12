@@ -70,12 +70,29 @@ SELECT
     (SELECT count(*) FROM stock_movements sm WHERE sm.item_id = @id)::bigint AS movements;
 
 -- MergeItems (admin), run in ONE transaction, in this order:
+--   0. MergeFoldConflictingRequests
 --   1. MergeCancelConflictingRequests  (the partial unique index allows one open
 --      request per emergency+location+item; the source's duplicate is cancelled)
 --   2. MergeMoveRequests
 --   3. MergeMoveMovements
---   4. DeleteSupplyItem (source)
+--   4. ArchiveSupplyItem (source)
 -- Unit mismatch between items is for the service to reject or accept.
+
+-- Step 0: fold the source's open request into the target's open request at the
+-- same site: quantities add up (NULL = any amount wins), the more urgent
+-- priority wins.
+-- name: MergeFoldConflictingRequests :execrows
+UPDATE supply_requests t SET
+    quantity_needed = CASE
+        WHEN t.quantity_needed IS NULL OR s.quantity_needed IS NULL THEN NULL
+        ELSE t.quantity_needed + s.quantity_needed
+    END,
+    priority   = LEAST(t.priority, s.priority),
+    updated_at = now()
+FROM supply_requests s
+WHERE s.item_id = @source_id AND s.status = 'open'
+  AND t.item_id = @target_id AND t.status = 'open'
+  AND t.emergency_id = s.emergency_id AND t.location_id = s.location_id;
 
 -- name: MergeCancelConflictingRequests :execrows
 UPDATE supply_requests s SET status = 'cancelled', updated_at = now()
@@ -104,6 +121,7 @@ RETURNING *;
 -- name: GetSupplyRequest :one
 SELECT
     r.*,
+    i.category_id,
     i.name AS item_name,
     i.unit AS item_unit,
     l.name AS location_name,
@@ -123,6 +141,7 @@ WHERE r.id = @id;
 -- name: ListSupplyRequests :many
 SELECT
     r.*,
+    i.category_id,
     i.name AS item_name,
     i.unit AS item_unit,
     l.name AS location_name,
@@ -138,8 +157,9 @@ LEFT JOIN LATERAL (
 ) rec ON true
 WHERE r.emergency_id = @emergency_id
   AND (sqlc.narg('location_id')::uuid IS NULL OR r.location_id = sqlc.narg('location_id')::uuid)
-  AND (sqlc.narg('status')::request_status IS NULL OR r.status = sqlc.narg('status')::request_status)
-  AND (sqlc.narg('priority')::priority IS NULL OR r.priority = sqlc.narg('priority')::priority)
+  AND (sqlc.narg('item_id')::uuid IS NULL OR r.item_id = sqlc.narg('item_id')::uuid)
+  AND (cardinality(@statuses::request_status[]) = 0 OR r.status = ANY(@statuses::request_status[]))
+  AND (cardinality(@priorities::priority[]) = 0 OR r.priority = ANY(@priorities::priority[]))
   AND (sqlc.narg('after_id')::uuid IS NULL OR r.id < sqlc.narg('after_id')::uuid)
 ORDER BY r.id DESC
 LIMIT @lim;
