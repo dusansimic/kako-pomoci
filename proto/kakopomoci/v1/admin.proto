@@ -1,0 +1,189 @@
+syntax = "proto3";
+
+package kakopomoci.v1;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
+import "kakopomoci/v1/common.proto";
+import "kakopomoci/v1/options.proto";
+
+// AdminService manages users, sessions and the audit log. Admin only.
+service AdminService {
+  // ListUsers returns users with cursor pagination.
+  rpc ListUsers(ListUsersRequest) returns (ListUsersResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_ADMIN;
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // CreateUser adds a user. Without a password the user can sign in with Google only.
+  rpc CreateUser(CreateUserRequest) returns (CreateUserResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_ADMIN;
+  }
+
+  // UpdateUser changes role, display name, email or the disabled flag. Role change or disable revokes all sessions of the user.
+  rpc UpdateUser(UpdateUserRequest) returns (UpdateUserResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_ADMIN;
+  }
+
+  // ResetPassword sets a new password for a user and revokes all sessions of the user.
+  rpc ResetPassword(ResetPasswordRequest) returns (ResetPasswordResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_ADMIN;
+  }
+
+  // ListSessions returns sessions of all users, or of one user, with cursor pagination.
+  rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_ADMIN;
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // RevokeSession revokes one session.
+  rpc RevokeSession(RevokeSessionRequest) returns (RevokeSessionResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_ADMIN;
+  }
+
+  // RevokeUserSessions revokes all sessions of a user.
+  rpc RevokeUserSessions(RevokeUserSessionsRequest) returns (RevokeUserSessionsResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_ADMIN;
+  }
+
+  // ListAuditLog returns audit entries, newest first, with filters and cursor pagination.
+  rpc ListAuditLog(ListAuditLogRequest) returns (ListAuditLogResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_ADMIN;
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message ListUsersRequest {
+  // query matches username, email and display name. Empty means no filter.
+  string query = 1 [(buf.validate.field).string.max_len = 100];
+  int32 page_size = 2 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 200
+  }];
+  string page_token = 3 [(buf.validate.field).string.max_len = 512];
+}
+
+message ListUsersResponse {
+  repeated User users = 1;
+  // next_page_token is empty on the last page.
+  string next_page_token = 2;
+}
+
+message CreateUserRequest {
+  string username = 1 [(buf.validate.field).string = {
+    min_len: 3
+    max_len: 50
+    pattern: "^[A-Za-z0-9._-]+$"
+  }];
+  string email = 2 [(buf.validate.field).string = {
+    email: true
+    max_len: 254
+  }];
+  string display_name = 3 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 100
+  }];
+  UserRole role = 4 [(buf.validate.field).enum = {
+    defined_only: true
+    not_in: [0]
+  }];
+  // password is optional. Unset means Google sign-in only.
+  optional string password = 5 [(buf.validate.field).string = {
+    min_len: 10
+    max_len: 1024
+  }];
+}
+
+message CreateUserResponse {
+  User user = 1;
+}
+
+message UpdateUserRequest {
+  string id = 1 [(buf.validate.field).string.uuid = true];
+  // Fields that are unset stay unchanged.
+  optional UserRole role = 2 [(buf.validate.field).enum = {
+    defined_only: true
+    not_in: [0]
+  }];
+  optional string display_name = 3 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 100
+  }];
+  optional string email = 4 [(buf.validate.field).string = {
+    email: true
+    max_len: 254
+  }];
+  // disabled disables or enables the user.
+  optional bool disabled = 5;
+}
+
+message UpdateUserResponse {
+  User user = 1;
+}
+
+message ResetPasswordRequest {
+  string id = 1 [(buf.validate.field).string.uuid = true];
+  string new_password = 2 [(buf.validate.field).string = {
+    min_len: 10
+    max_len: 1024
+  }];
+}
+
+message ResetPasswordResponse {}
+
+message ListSessionsRequest {
+  // user_id limits the result to one user. Unset means all users.
+  optional string user_id = 1 [(buf.validate.field).string.uuid = true];
+  // include_revoked adds revoked and expired sessions.
+  bool include_revoked = 2;
+  int32 page_size = 3 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 200
+  }];
+  string page_token = 4 [(buf.validate.field).string.max_len = 512];
+}
+
+message ListSessionsResponse {
+  repeated Session sessions = 1;
+  // next_page_token is empty on the last page.
+  string next_page_token = 2;
+}
+
+message RevokeSessionRequest {
+  string session_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message RevokeSessionResponse {}
+
+message RevokeUserSessionsRequest {
+  string user_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message RevokeUserSessionsResponse {
+  // revoked_count is the number of sessions that were revoked.
+  int32 revoked_count = 1;
+}
+
+message ListAuditLogRequest {
+  // user_id filters by actor.
+  optional string user_id = 1 [(buf.validate.field).string.uuid = true];
+  // action filters by exact action name, for example "emergency.create".
+  optional string action = 2 [(buf.validate.field).string.max_len = 100];
+  optional string entity_type = 3 [(buf.validate.field).string.max_len = 100];
+  optional string entity_id = 4 [(buf.validate.field).string.uuid = true];
+  // from is inclusive.
+  google.protobuf.Timestamp from = 5;
+  // to is exclusive.
+  google.protobuf.Timestamp to = 6;
+  int32 page_size = 7 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 200
+  }];
+  string page_token = 8 [(buf.validate.field).string.max_len = 512];
+}
+
+message ListAuditLogResponse {
+  repeated AuditEntry entries = 1;
+  // next_page_token is empty on the last page.
+  string next_page_token = 2;
+}

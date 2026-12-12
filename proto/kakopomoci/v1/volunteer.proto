@@ -1,0 +1,120 @@
+syntax = "proto3";
+
+package kakopomoci.v1;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
+import "kakopomoci/v1/common.proto";
+import "kakopomoci/v1/options.proto";
+
+// VolunteerService manages volunteer needs. Panel only.
+service VolunteerService {
+  // ListNeeds returns volunteer needs of an emergency.
+  rpc ListNeeds(ListNeedsRequest) returns (ListNeedsResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_COORDINATOR;
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // CreateNeed adds a volunteer need.
+  rpc CreateNeed(CreateNeedRequest) returns (CreateNeedResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_COORDINATOR;
+  }
+
+  // UpdateNeed replaces the editable fields of a volunteer need.
+  rpc UpdateNeed(UpdateNeedRequest) returns (UpdateNeedResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_COORDINATOR;
+  }
+
+  // SetNeedStatus marks a need as open, filled or cancelled.
+  rpc SetNeedStatus(SetNeedStatusRequest) returns (SetNeedStatusResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_COORDINATOR;
+  }
+}
+
+// VolunteerNeedInput holds the editable fields of a volunteer need.
+message VolunteerNeedInput {
+  // location_id is unset when the need is not tied to a location.
+  optional string location_id = 1 [(buf.validate.field).string.uuid = true];
+  string title = 2 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 200
+  }];
+  string description = 3 [(buf.validate.field).string.max_len = 5000];
+  // people_needed is unset when the number is not known.
+  optional int32 people_needed = 4 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 100000
+  }];
+  repeated string skills = 5 [(buf.validate.field).repeated = {
+    max_items: 20
+    items: {
+      string: {
+        min_len: 1
+        max_len: 50
+      }
+    }
+  }];
+  google.protobuf.Timestamp starts_at = 6 [(buf.validate.field).required = true];
+  google.protobuf.Timestamp ends_at = 7;
+  // contact is free text (phone, name).
+  string contact = 8 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 300
+  }];
+
+  option (buf.validate.message).cel = {
+    id: "ends_after_start"
+    message: "ends_at must be after starts_at"
+    expression: "!has(this.ends_at) || this.ends_at > this.starts_at"
+  };
+}
+
+message ListNeedsRequest {
+  string emergency_id = 1 [(buf.validate.field).string.uuid = true];
+  optional string location_id = 2 [(buf.validate.field).string.uuid = true];
+  // statuses filters by status. Empty means all.
+  repeated VolunteerNeedStatus statuses = 3 [(buf.validate.field).repeated = {
+    max_items: 3
+    unique: true
+    items: {
+      enum: {
+        defined_only: true
+        not_in: [0]
+      }
+    }
+  }];
+}
+
+message ListNeedsResponse {
+  repeated VolunteerNeed needs = 1;
+}
+
+message CreateNeedRequest {
+  string emergency_id = 1 [(buf.validate.field).string.uuid = true];
+  VolunteerNeedInput need = 2 [(buf.validate.field).required = true];
+}
+
+message CreateNeedResponse {
+  VolunteerNeed need = 1;
+}
+
+message UpdateNeedRequest {
+  string id = 1 [(buf.validate.field).string.uuid = true];
+  VolunteerNeedInput need = 2 [(buf.validate.field).required = true];
+}
+
+message UpdateNeedResponse {
+  VolunteerNeed need = 1;
+}
+
+message SetNeedStatusRequest {
+  string id = 1 [(buf.validate.field).string.uuid = true];
+  VolunteerNeedStatus status = 2 [(buf.validate.field).enum = {
+    defined_only: true
+    not_in: [0]
+  }];
+}
+
+message SetNeedStatusResponse {
+  VolunteerNeed need = 1;
+}

@@ -1,0 +1,240 @@
+syntax = "proto3";
+
+package kakopomoci.v1;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
+import "kakopomoci/v1/common.proto";
+import "kakopomoci/v1/options.proto";
+
+// EmergencyService manages emergencies and the sites (locations linked to an emergency). Panel only.
+service EmergencyService {
+  // List returns emergencies, filtered by status.
+  rpc List(EmergencyServiceListRequest) returns (EmergencyServiceListResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_COORDINATOR;
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // Get returns one emergency with all its sites.
+  rpc Get(EmergencyServiceGetRequest) returns (EmergencyServiceGetResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_COORDINATOR;
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // Create adds an emergency. The default status is DRAFT.
+  rpc Create(EmergencyServiceCreateRequest) returns (EmergencyServiceCreateResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_COORDINATOR;
+  }
+
+  // Update replaces the editable fields of an emergency.
+  rpc Update(EmergencyServiceUpdateRequest) returns (EmergencyServiceUpdateResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_COORDINATOR;
+  }
+
+  // SetStatus changes the lifecycle status of an emergency.
+  rpc SetStatus(EmergencyServiceSetStatusRequest) returns (EmergencyServiceSetStatusResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_COORDINATOR;
+  }
+
+  // GetStats returns the numbers for the dashboard.
+  rpc GetStats(GetStatsRequest) returns (GetStatsResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_COORDINATOR;
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // AttachLocation links an existing location to the emergency.
+  rpc AttachLocation(AttachLocationRequest) returns (AttachLocationResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_COORDINATOR;
+  }
+
+  // UpdateSite changes status, notes, capacity and occupancy of a site.
+  rpc UpdateSite(UpdateSiteRequest) returns (UpdateSiteResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_COORDINATOR;
+  }
+
+  // DetachLocation removes the link between a location and the emergency.
+  rpc DetachLocation(DetachLocationRequest) returns (DetachLocationResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_COORDINATOR;
+  }
+}
+
+// EmergencyInput holds the editable fields of an emergency.
+message EmergencyInput {
+  // slug is the URL name. It must be unique.
+  string slug = 1 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 100
+    pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+  }];
+  string title = 2 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 200
+  }];
+  string summary = 3 [(buf.validate.field).string.max_len = 500];
+  string description = 4 [(buf.validate.field).string.max_len = 20000];
+  // kind is the type of the emergency.
+  string kind = 5 [(buf.validate.field).string = {
+    in: [
+      "flood",
+      "fire",
+      "earthquake",
+      "storm",
+      "other"
+    ]
+  }];
+  LatLng center = 6 [(buf.validate.field).required = true];
+  int32 default_zoom = 7 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 22
+  }];
+  google.protobuf.Timestamp started_at = 8;
+  google.protobuf.Timestamp ended_at = 9;
+}
+
+message EmergencyServiceListRequest {
+  // statuses filters by status. Empty means all statuses.
+  repeated EmergencyStatus statuses = 1 [(buf.validate.field).repeated = {
+    max_items: 4
+    unique: true
+    items: {
+      enum: {
+        defined_only: true
+        not_in: [0]
+      }
+    }
+  }];
+}
+
+message EmergencyServiceListResponse {
+  repeated Emergency emergencies = 1;
+}
+
+message EmergencyServiceGetRequest {
+  string id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message EmergencyServiceGetResponse {
+  Emergency emergency = 1;
+  // sites are all locations linked to the emergency.
+  repeated Site sites = 2;
+}
+
+message EmergencyServiceCreateRequest {
+  EmergencyInput emergency = 1 [(buf.validate.field).required = true];
+  // status is the first status. Unspecified means DRAFT.
+  EmergencyStatus status = 2 [(buf.validate.field).enum.defined_only = true];
+}
+
+message EmergencyServiceCreateResponse {
+  Emergency emergency = 1;
+}
+
+message EmergencyServiceUpdateRequest {
+  string id = 1 [(buf.validate.field).string.uuid = true];
+  EmergencyInput emergency = 2 [(buf.validate.field).required = true];
+}
+
+message EmergencyServiceUpdateResponse {
+  Emergency emergency = 1;
+}
+
+message EmergencyServiceSetStatusRequest {
+  string id = 1 [(buf.validate.field).string.uuid = true];
+  EmergencyStatus status = 2 [(buf.validate.field).enum = {
+    defined_only: true
+    not_in: [0]
+  }];
+}
+
+message EmergencyServiceSetStatusResponse {
+  Emergency emergency = 1;
+}
+
+message GetStatsRequest {
+  string emergency_id = 1 [(buf.validate.field).string.uuid = true];
+  // days is the length of the donations_by_day series. Default is 14.
+  optional int32 days = 2 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 90
+  }];
+}
+
+// PriorityCount is a number of open requests with one priority.
+message PriorityCount {
+  Priority priority = 1;
+  int32 count = 2;
+}
+
+// SiteStatusCount is a number of sites with one status.
+message SiteStatusCount {
+  SiteStatus status = 1;
+  int32 count = 2;
+}
+
+// DailyCount is the number of donations on one day.
+message DailyCount {
+  // date is a day in the server time zone, formatted as YYYY-MM-DD.
+  string date = 1;
+  // count is the number of donation_in movements.
+  int32 count = 2;
+}
+
+message GetStatsResponse {
+  // open_requests_by_priority has one entry for each priority.
+  repeated PriorityCount open_requests_by_priority = 1;
+  // donations_last_24h is the number of donation_in movements in the last 24 hours.
+  int32 donations_last_24h = 2;
+  // donations_by_day is a series that ends today. Days without donations have count 0.
+  repeated DailyCount donations_by_day = 3;
+  // sites_by_status has one entry for each site status.
+  repeated SiteStatusCount sites_by_status = 4;
+  // open_volunteer_needs is the number of open volunteer needs.
+  int32 open_volunteer_needs = 5;
+}
+
+// SiteInput holds the editable per-emergency fields of a site.
+message SiteInput {
+  SiteStatus status = 1 [(buf.validate.field).enum = {
+    defined_only: true
+    not_in: [0]
+  }];
+  string public_note = 2 [(buf.validate.field).string.max_len = 1000];
+  string internal_note = 3 [(buf.validate.field).string.max_len = 2000];
+  // capacity is the number of places. Unset when unknown.
+  optional int32 capacity = 4 [(buf.validate.field).int32 = {
+    gte: 0
+    lte: 1000000
+  }];
+  // occupancy is the number of used places. Unset when unknown.
+  optional int32 occupancy = 5 [(buf.validate.field).int32 = {
+    gte: 0
+    lte: 1000000
+  }];
+}
+
+message AttachLocationRequest {
+  string emergency_id = 1 [(buf.validate.field).string.uuid = true];
+  string location_id = 2 [(buf.validate.field).string.uuid = true];
+  SiteInput site = 3 [(buf.validate.field).required = true];
+}
+
+message AttachLocationResponse {
+  Site site = 1;
+}
+
+message UpdateSiteRequest {
+  string emergency_id = 1 [(buf.validate.field).string.uuid = true];
+  string location_id = 2 [(buf.validate.field).string.uuid = true];
+  SiteInput site = 3 [(buf.validate.field).required = true];
+}
+
+message UpdateSiteResponse {
+  Site site = 1;
+}
+
+message DetachLocationRequest {
+  string emergency_id = 1 [(buf.validate.field).string.uuid = true];
+  string location_id = 2 [(buf.validate.field).string.uuid = true];
+}
+
+message DetachLocationResponse {}

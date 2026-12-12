@@ -1,0 +1,24 @@
+syntax = "proto3";
+
+package kakopomoci.v1;
+
+import "google/protobuf/descriptor.proto";
+
+// RequiredRole is the lowest role that may call a method.
+// Roles are ordered: ADMIN includes COORDINATOR, COORDINATOR includes ANY_USER.
+enum RequiredRole {
+  REQUIRED_ROLE_UNSPECIFIED = 0;
+  // Anyone, no session needed.
+  REQUIRED_ROLE_PUBLIC = 1;
+  // Any signed-in user.
+  REQUIRED_ROLE_ANY_USER = 2;
+  // Coordinator or admin.
+  REQUIRED_ROLE_COORDINATOR = 3;
+  // Admin only.
+  REQUIRED_ROLE_ADMIN = 4;
+}
+
+extend google.protobuf.MethodOptions {
+  // required_role is read by the auth interceptor. A method without it is denied.
+  RequiredRole required_role = 50001;
+}

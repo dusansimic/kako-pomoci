@@ -1,0 +1,103 @@
+syntax = "proto3";
+
+package kakopomoci.v1;
+
+import "buf/validate/validate.proto";
+import "kakopomoci/v1/common.proto";
+import "kakopomoci/v1/options.proto";
+
+// AuthService handles password login and the own account. The session token travels in an HttpOnly cookie.
+service AuthService {
+  // Login checks the credentials and sets the session cookie.
+  rpc Login(LoginRequest) returns (LoginResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_PUBLIC;
+  }
+
+  // Logout revokes the current session and clears the cookie.
+  rpc Logout(LogoutRequest) returns (LogoutResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_ANY_USER;
+  }
+
+  // Me returns the signed-in user.
+  rpc Me(MeRequest) returns (MeResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_ANY_USER;
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // ChangePassword changes the password of the signed-in user.
+  rpc ChangePassword(ChangePasswordRequest) returns (ChangePasswordResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_ANY_USER;
+  }
+
+  // ListMySessions returns the sessions of the signed-in user.
+  rpc ListMySessions(ListMySessionsRequest) returns (ListMySessionsResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_ANY_USER;
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // RevokeMySession revokes one own session.
+  rpc RevokeMySession(RevokeMySessionRequest) returns (RevokeMySessionResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_ANY_USER;
+  }
+}
+
+message LoginRequest {
+  // login is the username or the email.
+  string login = 1 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 254
+  }];
+  string password = 2 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 1024
+  }];
+}
+
+message LoginResponse {
+  User user = 1;
+}
+
+message LogoutRequest {}
+
+message LogoutResponse {}
+
+message MeRequest {}
+
+message MeResponse {
+  User user = 1;
+}
+
+message ChangePasswordRequest {
+  string current_password = 1 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 1024
+  }];
+  string new_password = 2 [(buf.validate.field).string = {
+    min_len: 10
+    max_len: 1024
+  }];
+  // revoke_other_sessions logs out all other sessions of the user.
+  bool revoke_other_sessions = 3;
+}
+
+message ChangePasswordResponse {}
+
+message ListMySessionsRequest {
+  int32 page_size = 1 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 200
+  }];
+  string page_token = 2 [(buf.validate.field).string.max_len = 512];
+}
+
+message ListMySessionsResponse {
+  repeated Session sessions = 1;
+  // next_page_token is empty on the last page.
+  string next_page_token = 2;
+}
+
+message RevokeMySessionRequest {
+  string session_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message RevokeMySessionResponse {}
