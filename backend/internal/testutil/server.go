@@ -107,6 +107,11 @@ type Client struct {
 	Meta      kakopomociv1connect.MetaServiceClient
 	Auth      kakopomociv1connect.AuthServiceClient
 	Admin     kakopomociv1connect.AdminServiceClient
+	Public    kakopomociv1connect.PublicServiceClient
+	Emergency kakopomociv1connect.EmergencyServiceClient
+	Location  kakopomociv1connect.LocationServiceClient
+	Supply    kakopomociv1connect.SupplyServiceClient
+	Volunteer kakopomociv1connect.VolunteerServiceClient
 	serverURL string
 }
 
@@ -130,6 +135,11 @@ func (s *Server) NewClient(t testing.TB) *Client {
 		Meta:      kakopomociv1connect.NewMetaServiceClient(conn),
 		Auth:      kakopomociv1connect.NewAuthServiceClient(conn),
 		Admin:     kakopomociv1connect.NewAdminServiceClient(conn),
+		Public:    kakopomociv1connect.NewPublicServiceClient(conn),
+		Emergency: kakopomociv1connect.NewEmergencyServiceClient(conn),
+		Location:  kakopomociv1connect.NewLocationServiceClient(conn),
+		Supply:    kakopomociv1connect.NewSupplyServiceClient(conn),
+		Volunteer: kakopomociv1connect.NewVolunteerServiceClient(conn),
 		serverURL: s.URL,
 	}
 }

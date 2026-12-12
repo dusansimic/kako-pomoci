@@ -38,6 +38,12 @@ service PublicService {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
+  // ListVolunteerNeeds returns the open volunteer needs of an emergency, including needs without a location.
+  rpc ListVolunteerNeeds(ListVolunteerNeedsRequest) returns (ListVolunteerNeedsResponse) {
+    option (kakopomoci.v1.required_role) = REQUIRED_ROLE_PUBLIC;
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
   // ListPermanentLocations returns permanent locations (for example hospitals) that are not tied to one emergency.
   rpc ListPermanentLocations(ListPermanentLocationsRequest) returns (ListPermanentLocationsResponse) {
     option (kakopomoci.v1.required_role) = REQUIRED_ROLE_PUBLIC;
@@ -142,4 +148,14 @@ message ListPermanentLocationsRequest {}
 
 message ListPermanentLocationsResponse {
   repeated PublicLocation locations = 1;
+}
+
+message ListVolunteerNeedsRequest {
+  string emergency_id = 1 [(buf.validate.field).string.uuid = true];
+  // location_id limits the result to the needs of one location.
+  optional string location_id = 2 [(buf.validate.field).string.uuid = true];
+}
+
+message ListVolunteerNeedsResponse {
+  repeated PublicVolunteerNeed needs = 1;
 }

@@ -170,3 +170,16 @@ func jsonToStruct(raw []byte) *structpb.Struct {
 	}
 	return s
 }
+
+func errBadToken() error {
+	return connect.NewError(connect.CodeInvalidArgument, "page_token is not valid")
+}
+
+// timePtr converts an optional protobuf timestamp.
+func timePtr(t *timestamppb.Timestamp) *time.Time {
+	if t == nil {
+		return nil
+	}
+	v := t.AsTime()
+	return &v
+}

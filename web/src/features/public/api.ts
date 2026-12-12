@@ -1,18 +1,11 @@
 import { create } from "@bufbuild/protobuf"
-import {
-  createQueryOptions,
-  useQuery,
-  useTransport,
-} from "@connectrpc/connect-query"
-import { useQueries } from "@tanstack/react-query"
+import { useQuery } from "@connectrpc/connect-query"
 import { useMemo } from "react"
 
 import {
   LatLngSchema,
   LocationKind,
   type LatLng,
-  type PublicSite,
-  type PublicVolunteerNeed,
 } from "@/gen/kakopomoci/v1/common_pb"
 import { PublicService } from "@/gen/kakopomoci/v1/public_pb"
 import { publicQueryOptions } from "@/lib/query-client"
@@ -107,45 +100,11 @@ export function useSearchNeeds(
   )
 }
 
-/** Cap for the number of sites asked for volunteer needs. */
-const MAX_VOLUNTEER_SITES = 40
-
-export type VolunteerNeedEntry = {
-  need: PublicVolunteerNeed
-  site: PublicSite
-}
-
-/**
- * useVolunteerNeeds collects the volunteer needs of the given sites.
- * PublicService has no "list volunteer needs" method, so it calls GetLocation for each site.
- */
-export function useVolunteerNeeds(
-  emergencyId: string | undefined,
-  sites: PublicSite[]
-) {
-  const transport = useTransport()
-  const list = sites.slice(0, MAX_VOLUNTEER_SITES)
-  const results = useQueries({
-    queries: list.map((site) => ({
-      ...createQueryOptions(
-        PublicService.method.getLocation,
-        { emergencyId: emergencyId ?? "", id: site.location?.id ?? "" },
-        { transport }
-      ),
-      ...publicQueryOptions,
-      enabled: !!emergencyId && !!site.location?.id,
-    })),
-  })
-  const isPending = results.some((r) => r.isPending)
-  const error = results.find((r) => r.isError)?.error ?? null
-  const refetch = () => {
-    results.forEach((r) => void r.refetch())
-  }
-  const entries: VolunteerNeedEntry[] = []
-  results.forEach((r, i) => {
-    for (const need of r.data?.volunteerNeeds ?? []) {
-      entries.push({ need, site: list[i] })
-    }
-  })
-  return { entries, isPending, error, refetch }
+/** useVolunteerNeeds loads the open volunteer needs of an emergency (one request). */
+export function useVolunteerNeeds(emergencyId: string | undefined) {
+  return useQuery(
+    PublicService.method.listVolunteerNeeds,
+    { emergencyId: emergencyId ?? "" },
+    { ...publicQueryOptions, enabled: !!emergencyId }
+  )
 }

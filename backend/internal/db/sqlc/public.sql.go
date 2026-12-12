@@ -14,9 +14,10 @@ import (
 )
 
 const getPublicEmergencyBySlug = `-- name: GetPublicEmergencyBySlug :one
-SELECT id, slug, title, summary, description, kind, status, center_lat, center_lng, default_zoom, started_at, ended_at
-FROM emergencies
-WHERE slug = $1 AND status IN ('active', 'resolved')
+SELECT e.id, e.slug, e.title, e.summary, e.description, e.kind, e.status, e.center_lat, e.center_lng, e.default_zoom, e.started_at, e.ended_at,
+       GREATEST(e.updated_at, COALESCE((SELECT max(el.updated_at) FROM emergency_locations el WHERE el.emergency_id = e.id), e.updated_at))::timestamptz AS updated_at
+FROM emergencies e
+WHERE e.slug = $1 AND e.status IN ('active', 'resolved')
 `
 
 type GetPublicEmergencyBySlugRow struct {
@@ -32,6 +33,7 @@ type GetPublicEmergencyBySlugRow struct {
 	DefaultZoom int32
 	StartedAt   time.Time
 	EndedAt     *time.Time
+	UpdatedAt   time.Time
 }
 
 func (q *Queries) GetPublicEmergencyBySlug(ctx context.Context, slug string) (GetPublicEmergencyBySlugRow, error) {
@@ -50,6 +52,7 @@ func (q *Queries) GetPublicEmergencyBySlug(ctx context.Context, slug string) (Ge
 		&i.DefaultZoom,
 		&i.StartedAt,
 		&i.EndedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
@@ -61,7 +64,8 @@ SELECT
     COALESCE(el.status, 'open'::site_status) AS site_status,
     COALESCE(el.public_note, '')::text AS public_note,
     el.capacity,
-    el.occupancy
+    el.occupancy,
+    COALESCE(el.updated_at, l.updated_at)::timestamptz AS updated_at
 FROM locations l
 JOIN emergencies e ON e.id = $1 AND e.status IN ('active', 'resolved')
 LEFT JOIN emergency_locations el ON el.location_id = l.id AND el.emergency_id = e.id
@@ -93,6 +97,7 @@ type GetPublicLocationRow struct {
 	PublicNote   string
 	Capacity     *int32
 	Occupancy    *int32
+	UpdatedAt    time.Time
 }
 
 // One location with its site data. Permanent locations are visible even without
@@ -118,6 +123,7 @@ func (q *Queries) GetPublicLocation(ctx context.Context, arg GetPublicLocationPa
 		&i.PublicNote,
 		&i.Capacity,
 		&i.Occupancy,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
@@ -125,17 +131,28 @@ func (q *Queries) GetPublicLocation(ctx context.Context, arg GetPublicLocationPa
 const listNearbyLocations = `-- name: ListNearbyLocations :many
 SELECT
     l.id, l.name, l.kind, l.address, l.city, l.lat, l.lng, l.phone, l.opening_hours, l.is_permanent,
-    el.status AS site_status,
-    el.public_note,
+    COALESCE(el.status, 'open'::site_status) AS site_status,
+    COALESCE(el.public_note, '')::text AS public_note,
     el.capacity,
     el.occupancy,
+    COALESCE(el.updated_at, l.updated_at)::timestamptz AS updated_at,
+    (SELECT count(*) FROM supply_requests r
+      WHERE r.emergency_id = e.id AND r.location_id = l.id AND r.status = 'open')::bigint AS open_requests,
+    COALESCE(hp.priority::text, '')::text AS highest_priority,
     earth_distance(ll_to_earth(l.lat, l.lng), ll_to_earth($1::float8, $2::float8))::float8 AS distance_m
-FROM locations l
-JOIN emergency_locations el ON el.location_id = l.id AND el.emergency_id = $3
-JOIN emergencies e ON e.id = el.emergency_id AND e.status IN ('active', 'resolved')
-WHERE l.archived_at IS NULL
+FROM emergencies e
+JOIN locations l ON l.archived_at IS NULL
+LEFT JOIN emergency_locations el ON el.location_id = l.id AND el.emergency_id = e.id
+LEFT JOIN LATERAL (
+    SELECT r.priority FROM supply_requests r
+    WHERE r.emergency_id = e.id AND r.location_id = l.id AND r.status = 'open'
+    ORDER BY r.priority LIMIT 1
+) hp ON true
+WHERE e.id = $3 AND e.status IN ('active', 'resolved')
+  AND (el.location_id IS NOT NULL OR l.is_permanent)
   AND (cardinality($4::location_kind[]) = 0 OR l.kind = ANY($4::location_kind[]))
   AND earth_box(ll_to_earth($1::float8, $2::float8), $5::float8) @> ll_to_earth(l.lat, l.lng)
+  AND earth_distance(ll_to_earth(l.lat, l.lng), ll_to_earth($1::float8, $2::float8)) <= $5::float8
 ORDER BY ll_to_earth(l.lat, l.lng) <-> ll_to_earth($1::float8, $2::float8)
 LIMIT $6
 `
@@ -150,21 +167,24 @@ type ListNearbyLocationsParams struct {
 }
 
 type ListNearbyLocationsRow struct {
-	ID           uuid.UUID
-	Name         string
-	Kind         LocationKind
-	Address      string
-	City         string
-	Lat          float64
-	Lng          float64
-	Phone        string
-	OpeningHours string
-	IsPermanent  bool
-	SiteStatus   SiteStatus
-	PublicNote   string
-	Capacity     *int32
-	Occupancy    *int32
-	DistanceM    float64
+	ID              uuid.UUID
+	Name            string
+	Kind            LocationKind
+	Address         string
+	City            string
+	Lat             float64
+	Lng             float64
+	Phone           string
+	OpeningHours    string
+	IsPermanent     bool
+	SiteStatus      SiteStatus
+	PublicNote      string
+	Capacity        *int32
+	Occupancy       *int32
+	UpdatedAt       time.Time
+	OpenRequests    int64
+	HighestPriority string
+	DistanceM       float64
 }
 
 // Nearest sites of an emergency (KNN through the GiST index on ll_to_earth).
@@ -186,6 +206,9 @@ type ListNearbyLocationsRow struct {
 // join and box, the same ORDER BY alone runs as an ordered GiST KNN scan:
 //
 //	Limit -> Index Scan using locations_earth_idx  Order By: ... <-> ...  (0.65 ms)
+//
+// Permanent locations are included (see ListPublicLocations). The earth_box is
+// only a bounding cube, so the exact distance filter follows it.
 func (q *Queries) ListNearbyLocations(ctx context.Context, arg ListNearbyLocationsParams) ([]ListNearbyLocationsRow, error) {
 	rows, err := q.db.Query(ctx, listNearbyLocations,
 		arg.Lat,
@@ -217,6 +240,9 @@ func (q *Queries) ListNearbyLocations(ctx context.Context, arg ListNearbyLocatio
 			&i.PublicNote,
 			&i.Capacity,
 			&i.Occupancy,
+			&i.UpdatedAt,
+			&i.OpenRequests,
+			&i.HighestPriority,
 			&i.DistanceM,
 		); err != nil {
 			return nil, err
@@ -230,7 +256,7 @@ func (q *Queries) ListNearbyLocations(ctx context.Context, arg ListNearbyLocatio
 }
 
 const listPermanentLocations = `-- name: ListPermanentLocations :many
-SELECT id, name, kind, address, city, lat, lng, phone, opening_hours
+SELECT id, name, kind, address, city, lat, lng, phone, email, website, opening_hours, description, is_permanent
 FROM locations
 WHERE is_permanent AND archived_at IS NULL
 ORDER BY name, id
@@ -245,7 +271,11 @@ type ListPermanentLocationsRow struct {
 	Lat          float64
 	Lng          float64
 	Phone        string
+	Email        string
+	Website      string
 	OpeningHours string
+	Description  string
+	IsPermanent  bool
 }
 
 // Permanent places (hospitals) shown for every emergency. Not tied to a site row.
@@ -267,7 +297,11 @@ func (q *Queries) ListPermanentLocations(ctx context.Context) ([]ListPermanentLo
 			&i.Lat,
 			&i.Lng,
 			&i.Phone,
+			&i.Email,
+			&i.Website,
 			&i.OpeningHours,
+			&i.Description,
+			&i.IsPermanent,
 		); err != nil {
 			return nil, err
 		}
@@ -281,10 +315,11 @@ func (q *Queries) ListPermanentLocations(ctx context.Context) ([]ListPermanentLo
 
 const listPublicEmergencies = `-- name: ListPublicEmergencies :many
 
-SELECT id, slug, title, summary, kind, status, center_lat, center_lng, default_zoom, started_at, ended_at
-FROM emergencies
-WHERE status IN ('active', 'resolved')
-ORDER BY (status = 'active') DESC, started_at DESC, id DESC
+SELECT e.id, e.slug, e.title, e.summary, e.kind, e.status, e.center_lat, e.center_lng, e.default_zoom, e.started_at, e.ended_at,
+       GREATEST(e.updated_at, COALESCE((SELECT max(el.updated_at) FROM emergency_locations el WHERE el.emergency_id = e.id), e.updated_at))::timestamptz AS updated_at
+FROM emergencies e
+WHERE e.status = 'active' OR ($1::bool AND e.status = 'resolved')
+ORDER BY (e.status = 'active') DESC, e.started_at DESC, e.id DESC
 `
 
 type ListPublicEmergenciesRow struct {
@@ -299,13 +334,14 @@ type ListPublicEmergenciesRow struct {
 	DefaultZoom int32
 	StartedAt   time.Time
 	EndedAt     *time.Time
+	UpdatedAt   time.Time
 }
 
 // Public portal queries. Explicit column lists on purpose: nothing internal
 // (internal_note, created_by, audit data) may reach a public response.
 // Only emergencies with status active or resolved are visible.
-func (q *Queries) ListPublicEmergencies(ctx context.Context) ([]ListPublicEmergenciesRow, error) {
-	rows, err := q.db.Query(ctx, listPublicEmergencies)
+func (q *Queries) ListPublicEmergencies(ctx context.Context, includeResolved bool) ([]ListPublicEmergenciesRow, error) {
+	rows, err := q.db.Query(ctx, listPublicEmergencies, includeResolved)
 	if err != nil {
 		return nil, err
 	}
@@ -325,6 +361,7 @@ func (q *Queries) ListPublicEmergencies(ctx context.Context) ([]ListPublicEmerge
 			&i.DefaultZoom,
 			&i.StartedAt,
 			&i.EndedAt,
+			&i.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -338,14 +375,13 @@ func (q *Queries) ListPublicEmergencies(ctx context.Context) ([]ListPublicEmerge
 
 const listPublicLocationRequests = `-- name: ListPublicLocationRequests :many
 SELECT
-    r.id, r.priority, r.quantity_needed, r.public_note,
+    r.id, r.priority, r.quantity_needed, r.public_note, r.updated_at,
     i.id AS item_id, i.name AS item_name, i.unit AS item_unit,
-    c.slug AS category_slug,
+    i.category_id,
     COALESCE(rec.received, 0)::numeric(12, 2) AS received
 FROM supply_requests r
 JOIN emergencies e ON e.id = r.emergency_id AND e.status IN ('active', 'resolved')
 JOIN supply_items i ON i.id = r.item_id
-JOIN supply_categories c ON c.id = i.category_id
 LEFT JOIN LATERAL (
     SELECT sum(m.quantity) AS received
     FROM stock_movements m
@@ -366,10 +402,11 @@ type ListPublicLocationRequestsRow struct {
 	Priority       Priority
 	QuantityNeeded *decimal.Decimal
 	PublicNote     string
+	UpdatedAt      time.Time
 	ItemID         uuid.UUID
 	ItemName       string
 	ItemUnit       string
-	CategorySlug   string
+	CategoryID     uuid.UUID
 	Received       decimal.Decimal
 }
 
@@ -388,65 +425,12 @@ func (q *Queries) ListPublicLocationRequests(ctx context.Context, arg ListPublic
 			&i.Priority,
 			&i.QuantityNeeded,
 			&i.PublicNote,
+			&i.UpdatedAt,
 			&i.ItemID,
 			&i.ItemName,
 			&i.ItemUnit,
-			&i.CategorySlug,
+			&i.CategoryID,
 			&i.Received,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listPublicLocationVolunteerNeeds = `-- name: ListPublicLocationVolunteerNeeds :many
-SELECT v.id, v.title, v.description, v.people_needed, v.skills, v.starts_at, v.ends_at, v.contact
-FROM volunteer_needs v
-JOIN emergencies e ON e.id = v.emergency_id AND e.status IN ('active', 'resolved')
-WHERE v.emergency_id = $1 AND v.location_id = $2 AND v.status = 'open'
-ORDER BY v.starts_at, v.id
-`
-
-type ListPublicLocationVolunteerNeedsParams struct {
-	EmergencyID uuid.UUID
-	LocationID  *uuid.UUID
-}
-
-type ListPublicLocationVolunteerNeedsRow struct {
-	ID           uuid.UUID
-	Title        string
-	Description  string
-	PeopleNeeded *int32
-	Skills       []string
-	StartsAt     time.Time
-	EndsAt       *time.Time
-	Contact      string
-}
-
-// Open volunteer needs of one site.
-func (q *Queries) ListPublicLocationVolunteerNeeds(ctx context.Context, arg ListPublicLocationVolunteerNeedsParams) ([]ListPublicLocationVolunteerNeedsRow, error) {
-	rows, err := q.db.Query(ctx, listPublicLocationVolunteerNeeds, arg.EmergencyID, arg.LocationID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListPublicLocationVolunteerNeedsRow{}
-	for rows.Next() {
-		var i ListPublicLocationVolunteerNeedsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Title,
-			&i.Description,
-			&i.PeopleNeeded,
-			&i.Skills,
-			&i.StartsAt,
-			&i.EndsAt,
-			&i.Contact,
 		); err != nil {
 			return nil, err
 		}
@@ -461,20 +445,24 @@ func (q *Queries) ListPublicLocationVolunteerNeeds(ctx context.Context, arg List
 const listPublicLocations = `-- name: ListPublicLocations :many
 SELECT
     l.id, l.name, l.kind, l.address, l.city, l.lat, l.lng, l.phone, l.opening_hours, l.is_permanent,
-    el.status AS site_status,
-    el.public_note,
+    COALESCE(el.status, 'open'::site_status) AS site_status,
+    COALESCE(el.public_note, '')::text AS public_note,
     el.capacity,
     el.occupancy,
+    COALESCE(el.updated_at, l.updated_at)::timestamptz AS updated_at,
     (SELECT count(*) FROM supply_requests r
-      WHERE r.emergency_id = el.emergency_id AND r.location_id = l.id AND r.status = 'open')::bigint AS open_requests,
-    (SELECT count(*) FROM supply_requests r
-      WHERE r.emergency_id = el.emergency_id AND r.location_id = l.id AND r.status = 'open'
-        AND r.priority = 'urgent')::bigint AS urgent_requests
-FROM emergency_locations el
-JOIN emergencies e ON e.id = el.emergency_id AND e.status IN ('active', 'resolved')
-JOIN locations l ON l.id = el.location_id
-WHERE el.emergency_id = $1
-  AND l.archived_at IS NULL
+      WHERE r.emergency_id = e.id AND r.location_id = l.id AND r.status = 'open')::bigint AS open_requests,
+    COALESCE(hp.priority::text, '')::text AS highest_priority
+FROM emergencies e
+JOIN locations l ON l.archived_at IS NULL
+LEFT JOIN emergency_locations el ON el.location_id = l.id AND el.emergency_id = e.id
+LEFT JOIN LATERAL (
+    SELECT r.priority FROM supply_requests r
+    WHERE r.emergency_id = e.id AND r.location_id = l.id AND r.status = 'open'
+    ORDER BY r.priority LIMIT 1
+) hp ON true
+WHERE e.id = $1 AND e.status IN ('active', 'resolved')
+  AND (el.location_id IS NOT NULL OR l.is_permanent)
   AND (cardinality($2::location_kind[]) = 0 OR l.kind = ANY($2::location_kind[]))
 ORDER BY l.name, l.id
 `
@@ -485,25 +473,28 @@ type ListPublicLocationsParams struct {
 }
 
 type ListPublicLocationsRow struct {
-	ID             uuid.UUID
-	Name           string
-	Kind           LocationKind
-	Address        string
-	City           string
-	Lat            float64
-	Lng            float64
-	Phone          string
-	OpeningHours   string
-	IsPermanent    bool
-	SiteStatus     SiteStatus
-	PublicNote     string
-	Capacity       *int32
-	Occupancy      *int32
-	OpenRequests   int64
-	UrgentRequests int64
+	ID              uuid.UUID
+	Name            string
+	Kind            LocationKind
+	Address         string
+	City            string
+	Lat             float64
+	Lng             float64
+	Phone           string
+	OpeningHours    string
+	IsPermanent     bool
+	SiteStatus      SiteStatus
+	PublicNote      string
+	Capacity        *int32
+	Occupancy       *int32
+	UpdatedAt       time.Time
+	OpenRequests    int64
+	HighestPriority string
 }
 
 // Sites of an emergency for the list + map. Counts included (no N+1).
+// Permanent locations (hospitals) appear for every visible emergency: with the
+// site status when attached, otherwise open.
 func (q *Queries) ListPublicLocations(ctx context.Context, arg ListPublicLocationsParams) ([]ListPublicLocationsRow, error) {
 	rows, err := q.db.Query(ctx, listPublicLocations, arg.EmergencyID, arg.Kinds)
 	if err != nil {
@@ -528,8 +519,9 @@ func (q *Queries) ListPublicLocations(ctx context.Context, arg ListPublicLocatio
 			&i.PublicNote,
 			&i.Capacity,
 			&i.Occupancy,
+			&i.UpdatedAt,
 			&i.OpenRequests,
-			&i.UrgentRequests,
+			&i.HighestPriority,
 		); err != nil {
 			return nil, err
 		}
@@ -543,18 +535,22 @@ func (q *Queries) ListPublicLocations(ctx context.Context, arg ListPublicLocatio
 
 const listPublicVolunteerNeeds = `-- name: ListPublicVolunteerNeeds :many
 SELECT
-    v.id, v.title, v.description, v.people_needed, v.skills, v.starts_at, v.ends_at, v.contact,
-    v.location_id,
-    l.name AS location_name,
-    l.lat AS location_lat,
-    l.lng AS location_lng
+    v.id, v.title, v.description, v.people_needed, v.skills, v.starts_at, v.ends_at, v.contact, v.updated_at,
+    l.id AS location_id,
+    l.name AS location_name
 FROM volunteer_needs v
 JOIN emergencies e ON e.id = v.emergency_id AND e.status IN ('active', 'resolved')
 LEFT JOIN locations l ON l.id = v.location_id AND l.archived_at IS NULL
 WHERE v.emergency_id = $1 AND v.status = 'open'
+  AND ($2::uuid IS NULL OR v.location_id = $2::uuid)
   AND (v.ends_at IS NULL OR v.ends_at > now())
 ORDER BY v.starts_at, v.id
 `
+
+type ListPublicVolunteerNeedsParams struct {
+	EmergencyID uuid.UUID
+	LocationID  *uuid.UUID
+}
 
 type ListPublicVolunteerNeedsRow struct {
 	ID           uuid.UUID
@@ -565,15 +561,15 @@ type ListPublicVolunteerNeedsRow struct {
 	StartsAt     time.Time
 	EndsAt       *time.Time
 	Contact      string
+	UpdatedAt    time.Time
 	LocationID   *uuid.UUID
 	LocationName *string
-	LocationLat  *float64
-	LocationLng  *float64
 }
 
-// All open volunteer needs of an emergency ("Volonteri" tab).
-func (q *Queries) ListPublicVolunteerNeeds(ctx context.Context, emergencyID uuid.UUID) ([]ListPublicVolunteerNeedsRow, error) {
-	rows, err := q.db.Query(ctx, listPublicVolunteerNeeds, emergencyID)
+// Open volunteer needs of an emergency ("Volonteri" tab), also those without
+// a location. @location_id limits the result to one site.
+func (q *Queries) ListPublicVolunteerNeeds(ctx context.Context, arg ListPublicVolunteerNeedsParams) ([]ListPublicVolunteerNeedsRow, error) {
+	rows, err := q.db.Query(ctx, listPublicVolunteerNeeds, arg.EmergencyID, arg.LocationID)
 	if err != nil {
 		return nil, err
 	}
@@ -590,10 +586,9 @@ func (q *Queries) ListPublicVolunteerNeeds(ctx context.Context, emergencyID uuid
 			&i.StartsAt,
 			&i.EndsAt,
 			&i.Contact,
+			&i.UpdatedAt,
 			&i.LocationID,
 			&i.LocationName,
-			&i.LocationLat,
-			&i.LocationLng,
 		); err != nil {
 			return nil, err
 		}
@@ -607,11 +602,11 @@ func (q *Queries) ListPublicVolunteerNeeds(ctx context.Context, emergencyID uuid
 
 const searchNeeds = `-- name: SearchNeeds :many
 WITH matched_items AS MATERIALIZED (
-    SELECT id, name, unit
+    SELECT id, name, unit, category_id
     FROM supply_items
     WHERE archived_at IS NULL
       AND (f_unaccent(lower(name)) % f_unaccent(lower($3::text))
-           OR f_unaccent(lower(name)) LIKE '%' || f_unaccent(lower($3::text)) || '%')
+           OR f_unaccent(lower(name)) LIKE '%' || f_unaccent(lower($4::text)) || '%')
 )
 SELECT
     r.id AS request_id,
@@ -628,6 +623,18 @@ SELECT
     l.city,
     l.lat,
     l.lng,
+    l.phone,
+    l.opening_hours,
+    l.is_permanent,
+    i.category_id,
+    r.updated_at AS request_updated_at,
+    COALESCE((SELECT sum(m.quantity) FROM stock_movements m
+              WHERE m.emergency_id = r.emergency_id AND m.location_id = r.location_id AND m.item_id = r.item_id
+                AND m.kind IN ('donation_in', 'transfer_in') AND m.occurred_at >= r.created_at), 0)::numeric(12, 2) AS received,
+    el.public_note AS site_note,
+    el.capacity,
+    el.occupancy,
+    el.updated_at AS site_updated_at,
     el.status AS site_status
 FROM matched_items i
 JOIN supply_requests r ON r.item_id = i.id AND r.emergency_id = $1 AND r.status = 'open'
@@ -644,24 +651,35 @@ type SearchNeedsParams struct {
 	EmergencyID uuid.UUID
 	Lim         int32
 	Query       string
+	LikeQuery   string
 }
 
 type SearchNeedsRow struct {
-	RequestID      uuid.UUID
-	Priority       Priority
-	QuantityNeeded *decimal.Decimal
-	RequestNote    string
-	ItemID         uuid.UUID
-	ItemName       string
-	ItemUnit       string
-	LocationID     uuid.UUID
-	LocationName   string
-	LocationKind   LocationKind
-	Address        string
-	City           string
-	Lat            float64
-	Lng            float64
-	SiteStatus     SiteStatus
+	RequestID        uuid.UUID
+	Priority         Priority
+	QuantityNeeded   *decimal.Decimal
+	RequestNote      string
+	ItemID           uuid.UUID
+	ItemName         string
+	ItemUnit         string
+	LocationID       uuid.UUID
+	LocationName     string
+	LocationKind     LocationKind
+	Address          string
+	City             string
+	Lat              float64
+	Lng              float64
+	Phone            string
+	OpeningHours     string
+	IsPermanent      bool
+	CategoryID       uuid.UUID
+	RequestUpdatedAt time.Time
+	Received         decimal.Decimal
+	SiteNote         string
+	Capacity         *int32
+	Occupancy        *int32
+	SiteUpdatedAt    time.Time
+	SiteStatus       SiteStatus
 }
 
 // "Where can I bring X": open requests whose item name matches @query
@@ -672,6 +690,8 @@ type SearchNeedsRow struct {
 // reached through supply_requests_item_idx (item_id, emergency_id).
 // SearchNeedsNear is the same with a user position: priority, then distance.
 // (Two queries because sqlc cannot type a nullable distance column.)
+// @query is the normalised text; @like_query is the same text with LIKE
+// wildcards escaped (see internal/textutil).
 //
 // EXPLAIN (ANALYZE) on 5060 sites, 91 items, 15180 open requests:
 // Limit (actual rows=50)
@@ -688,7 +708,12 @@ type SearchNeedsRow struct {
 // Bitmap Index Scan on supply_items_name_trgm: one for %, one for LIKE), so on a
 // big catalog the match is an index lookup. With 91 items the planner skips it.
 func (q *Queries) SearchNeeds(ctx context.Context, arg SearchNeedsParams) ([]SearchNeedsRow, error) {
-	rows, err := q.db.Query(ctx, searchNeeds, arg.EmergencyID, arg.Lim, arg.Query)
+	rows, err := q.db.Query(ctx, searchNeeds,
+		arg.EmergencyID,
+		arg.Lim,
+		arg.Query,
+		arg.LikeQuery,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -711,6 +736,16 @@ func (q *Queries) SearchNeeds(ctx context.Context, arg SearchNeedsParams) ([]Sea
 			&i.City,
 			&i.Lat,
 			&i.Lng,
+			&i.Phone,
+			&i.OpeningHours,
+			&i.IsPermanent,
+			&i.CategoryID,
+			&i.RequestUpdatedAt,
+			&i.Received,
+			&i.SiteNote,
+			&i.Capacity,
+			&i.Occupancy,
+			&i.SiteUpdatedAt,
 			&i.SiteStatus,
 		); err != nil {
 			return nil, err
@@ -725,11 +760,11 @@ func (q *Queries) SearchNeeds(ctx context.Context, arg SearchNeedsParams) ([]Sea
 
 const searchNeedsNear = `-- name: SearchNeedsNear :many
 WITH matched_items AS MATERIALIZED (
-    SELECT id, name, unit
+    SELECT id, name, unit, category_id
     FROM supply_items
     WHERE archived_at IS NULL
       AND (f_unaccent(lower(name)) % f_unaccent(lower($5::text))
-           OR f_unaccent(lower(name)) LIKE '%' || f_unaccent(lower($5::text)) || '%')
+           OR f_unaccent(lower(name)) LIKE '%' || f_unaccent(lower($6::text)) || '%')
 )
 SELECT
     r.id AS request_id,
@@ -746,6 +781,18 @@ SELECT
     l.city,
     l.lat,
     l.lng,
+    l.phone,
+    l.opening_hours,
+    l.is_permanent,
+    i.category_id,
+    r.updated_at AS request_updated_at,
+    COALESCE((SELECT sum(m.quantity) FROM stock_movements m
+              WHERE m.emergency_id = r.emergency_id AND m.location_id = r.location_id AND m.item_id = r.item_id
+                AND m.kind IN ('donation_in', 'transfer_in') AND m.occurred_at >= r.created_at), 0)::numeric(12, 2) AS received,
+    el.public_note AS site_note,
+    el.capacity,
+    el.occupancy,
+    el.updated_at AS site_updated_at,
     el.status AS site_status,
     earth_distance(ll_to_earth(l.lat, l.lng), ll_to_earth($1::float8, $2::float8))::float8 AS distance_m
 FROM matched_items i
@@ -765,25 +812,36 @@ type SearchNeedsNearParams struct {
 	EmergencyID uuid.UUID
 	Lim         int32
 	Query       string
+	LikeQuery   string
 }
 
 type SearchNeedsNearRow struct {
-	RequestID      uuid.UUID
-	Priority       Priority
-	QuantityNeeded *decimal.Decimal
-	RequestNote    string
-	ItemID         uuid.UUID
-	ItemName       string
-	ItemUnit       string
-	LocationID     uuid.UUID
-	LocationName   string
-	LocationKind   LocationKind
-	Address        string
-	City           string
-	Lat            float64
-	Lng            float64
-	SiteStatus     SiteStatus
-	DistanceM      float64
+	RequestID        uuid.UUID
+	Priority         Priority
+	QuantityNeeded   *decimal.Decimal
+	RequestNote      string
+	ItemID           uuid.UUID
+	ItemName         string
+	ItemUnit         string
+	LocationID       uuid.UUID
+	LocationName     string
+	LocationKind     LocationKind
+	Address          string
+	City             string
+	Lat              float64
+	Lng              float64
+	Phone            string
+	OpeningHours     string
+	IsPermanent      bool
+	CategoryID       uuid.UUID
+	RequestUpdatedAt time.Time
+	Received         decimal.Decimal
+	SiteNote         string
+	Capacity         *int32
+	Occupancy        *int32
+	SiteUpdatedAt    time.Time
+	SiteStatus       SiteStatus
+	DistanceM        float64
 }
 
 func (q *Queries) SearchNeedsNear(ctx context.Context, arg SearchNeedsNearParams) ([]SearchNeedsNearRow, error) {
@@ -793,6 +851,7 @@ func (q *Queries) SearchNeedsNear(ctx context.Context, arg SearchNeedsNearParams
 		arg.EmergencyID,
 		arg.Lim,
 		arg.Query,
+		arg.LikeQuery,
 	)
 	if err != nil {
 		return nil, err
@@ -816,6 +875,16 @@ func (q *Queries) SearchNeedsNear(ctx context.Context, arg SearchNeedsNearParams
 			&i.City,
 			&i.Lat,
 			&i.Lng,
+			&i.Phone,
+			&i.OpeningHours,
+			&i.IsPermanent,
+			&i.CategoryID,
+			&i.RequestUpdatedAt,
+			&i.Received,
+			&i.SiteNote,
+			&i.Capacity,
+			&i.Occupancy,
+			&i.SiteUpdatedAt,
 			&i.SiteStatus,
 			&i.DistanceM,
 		); err != nil {

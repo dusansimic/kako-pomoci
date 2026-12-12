@@ -70,12 +70,33 @@ func (q *Queries) CreateVolunteerNeed(ctx context.Context, arg CreateVolunteerNe
 }
 
 const getVolunteerNeed = `-- name: GetVolunteerNeed :one
-SELECT id, emergency_id, location_id, title, description, people_needed, skills, starts_at, ends_at, contact, status, created_by, created_at, updated_at FROM volunteer_needs WHERE id = $1
+SELECT v.id, v.emergency_id, v.location_id, v.title, v.description, v.people_needed, v.skills, v.starts_at, v.ends_at, v.contact, v.status, v.created_by, v.created_at, v.updated_at, l.name AS location_name
+FROM volunteer_needs v
+LEFT JOIN locations l ON l.id = v.location_id
+WHERE v.id = $1
 `
 
-func (q *Queries) GetVolunteerNeed(ctx context.Context, id uuid.UUID) (VolunteerNeed, error) {
+type GetVolunteerNeedRow struct {
+	ID           uuid.UUID
+	EmergencyID  uuid.UUID
+	LocationID   *uuid.UUID
+	Title        string
+	Description  string
+	PeopleNeeded *int32
+	Skills       []string
+	StartsAt     time.Time
+	EndsAt       *time.Time
+	Contact      string
+	Status       VolunteerNeedStatus
+	CreatedBy    *uuid.UUID
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	LocationName *string
+}
+
+func (q *Queries) GetVolunteerNeed(ctx context.Context, id uuid.UUID) (GetVolunteerNeedRow, error) {
 	row := q.db.QueryRow(ctx, getVolunteerNeed, id)
-	var i VolunteerNeed
+	var i GetVolunteerNeedRow
 	err := row.Scan(
 		&i.ID,
 		&i.EmergencyID,
@@ -91,6 +112,7 @@ func (q *Queries) GetVolunteerNeed(ctx context.Context, id uuid.UUID) (Volunteer
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.LocationName,
 	)
 	return i, err
 }
@@ -100,15 +122,17 @@ SELECT v.id, v.emergency_id, v.location_id, v.title, v.description, v.people_nee
 FROM volunteer_needs v
 LEFT JOIN locations l ON l.id = v.location_id
 WHERE v.emergency_id = $1
-  AND ($2::volunteer_need_status IS NULL OR v.status = $2::volunteer_need_status)
-  AND ($3::uuid IS NULL OR v.id < $3::uuid)
+  AND ($2::uuid IS NULL OR v.location_id = $2::uuid)
+  AND (cardinality($3::volunteer_need_status[]) = 0 OR v.status = ANY($3::volunteer_need_status[]))
+  AND ($4::uuid IS NULL OR v.id < $4::uuid)
 ORDER BY v.id DESC
-LIMIT $4
+LIMIT $5
 `
 
 type ListVolunteerNeedsParams struct {
 	EmergencyID uuid.UUID
-	Status      *VolunteerNeedStatus
+	LocationID  *uuid.UUID
+	Statuses    []VolunteerNeedStatus
 	AfterID     *uuid.UUID
 	Lim         int32
 }
@@ -135,7 +159,8 @@ type ListVolunteerNeedsRow struct {
 func (q *Queries) ListVolunteerNeeds(ctx context.Context, arg ListVolunteerNeedsParams) ([]ListVolunteerNeedsRow, error) {
 	rows, err := q.db.Query(ctx, listVolunteerNeeds,
 		arg.EmergencyID,
-		arg.Status,
+		arg.LocationID,
+		arg.Statuses,
 		arg.AfterID,
 		arg.Lim,
 	)

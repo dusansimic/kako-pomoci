@@ -137,6 +137,8 @@ export type PublicBackendData = {
     Pick<Partial<GetLocationResponse>, "needs" | "volunteerNeeds">
   >
   matches?: NeedMatch[]
+  /** Open volunteer needs of the emergency (ListVolunteerNeeds). */
+  volunteerNeeds?: ReturnType<typeof makeVolunteerNeed>[]
 }
 
 /** fakePublicBackend is a fake PublicService. The calls object records the requests. */
@@ -148,6 +150,7 @@ export function fakePublicBackend(data: PublicBackendData = {}) {
     listLocations: [] as unknown[],
     searchNeeds: [] as unknown[],
     getLocation: [] as unknown[],
+    listVolunteerNeeds: [] as unknown[],
   }
   const transport = createRouterTransport(({ service }) => {
     service(PublicService, {
@@ -179,6 +182,15 @@ export function fakePublicBackend(data: PublicBackendData = {}) {
           site,
           needs: detail?.needs ?? [],
           volunteerNeeds: detail?.volunteerNeeds ?? [],
+        }
+      },
+      listVolunteerNeeds: (req) => {
+        calls.listVolunteerNeeds.push(req)
+        return {
+          needs: (data.volunteerNeeds ?? []).filter(
+            (n) =>
+              req.locationId === undefined || n.locationId === req.locationId
+          ),
         }
       },
       searchNeeds: (req) => {

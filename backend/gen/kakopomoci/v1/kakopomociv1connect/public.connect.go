@@ -36,6 +36,9 @@ const (
 	PublicServiceGetLocationProcedure = "/kakopomoci.v1.PublicService/GetLocation"
 	// PublicServiceSearchNeedsProcedure is the procedure name of the PublicService's SearchNeeds RPC.
 	PublicServiceSearchNeedsProcedure = "/kakopomoci.v1.PublicService/SearchNeeds"
+	// PublicServiceListVolunteerNeedsProcedure is the procedure name of the PublicService's
+	// ListVolunteerNeeds RPC.
+	PublicServiceListVolunteerNeedsProcedure = "/kakopomoci.v1.PublicService/ListVolunteerNeeds"
 	// PublicServiceListPermanentLocationsProcedure is the procedure name of the PublicService's
 	// ListPermanentLocations RPC.
 	PublicServiceListPermanentLocationsProcedure = "/kakopomoci.v1.PublicService/ListPermanentLocations"
@@ -82,6 +85,14 @@ var (
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
+	publicServiceListVolunteerNeedsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_kakopomoci_v1_public_proto.Services().ByName("PublicService").Methods().ByName("ListVolunteerNeeds"),
+			Procedure:        PublicServiceListVolunteerNeedsProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
 	publicServiceListPermanentLocationsSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType:       connect.StreamTypeUnary,
@@ -104,6 +115,8 @@ type PublicServiceClient interface {
 	GetLocation(context.Context, *v1.GetLocationRequest) (*v1.GetLocationResponse, error)
 	// SearchNeeds finds open supply needs by item name, for example "where can I bring water".
 	SearchNeeds(context.Context, *v1.SearchNeedsRequest) (*v1.SearchNeedsResponse, error)
+	// ListVolunteerNeeds returns the open volunteer needs of an emergency, including needs without a location.
+	ListVolunteerNeeds(context.Context, *v1.ListVolunteerNeedsRequest) (*v1.ListVolunteerNeedsResponse, error)
 	// ListPermanentLocations returns permanent locations (for example hospitals) that are not tied to one emergency.
 	ListPermanentLocations(context.Context, *v1.ListPermanentLocationsRequest) (*v1.ListPermanentLocationsResponse, error)
 }
@@ -126,6 +139,8 @@ type PublicServiceHandler interface {
 	GetLocation(context.Context, *v1.GetLocationRequest) (*v1.GetLocationResponse, error)
 	// SearchNeeds finds open supply needs by item name, for example "where can I bring water".
 	SearchNeeds(context.Context, *v1.SearchNeedsRequest) (*v1.SearchNeedsResponse, error)
+	// ListVolunteerNeeds returns the open volunteer needs of an emergency, including needs without a location.
+	ListVolunteerNeeds(context.Context, *v1.ListVolunteerNeedsRequest) (*v1.ListVolunteerNeedsResponse, error)
 	// ListPermanentLocations returns permanent locations (for example hospitals) that are not tied to one emergency.
 	ListPermanentLocations(context.Context, *v1.ListPermanentLocationsRequest) (*v1.ListPermanentLocationsResponse, error)
 }
@@ -140,6 +155,7 @@ func RegisterPublicServiceHandler(server *connect.Server, svc PublicServiceHandl
 		connect.Method{Spec: publicServiceListLocationsSpec(), Handler: adapter.listLocations},
 		connect.Method{Spec: publicServiceGetLocationSpec(), Handler: adapter.getLocation},
 		connect.Method{Spec: publicServiceSearchNeedsSpec(), Handler: adapter.searchNeeds},
+		connect.Method{Spec: publicServiceListVolunteerNeedsSpec(), Handler: adapter.listVolunteerNeeds},
 		connect.Method{Spec: publicServiceListPermanentLocationsSpec(), Handler: adapter.listPermanentLocations},
 	)
 }
@@ -165,6 +181,10 @@ func (UnimplementedPublicServiceHandler) GetLocation(context.Context, *v1.GetLoc
 
 func (UnimplementedPublicServiceHandler) SearchNeeds(context.Context, *v1.SearchNeedsRequest) (*v1.SearchNeedsResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "kakopomoci.v1.PublicService.SearchNeeds is not implemented")
+}
+
+func (UnimplementedPublicServiceHandler) ListVolunteerNeeds(context.Context, *v1.ListVolunteerNeedsRequest) (*v1.ListVolunteerNeedsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "kakopomoci.v1.PublicService.ListVolunteerNeeds is not implemented")
 }
 
 func (UnimplementedPublicServiceHandler) ListPermanentLocations(context.Context, *v1.ListPermanentLocationsRequest) (*v1.ListPermanentLocationsResponse, error) {
@@ -210,6 +230,14 @@ func (c *publicServiceClient) GetLocation(ctx context.Context, req *v1.GetLocati
 func (c *publicServiceClient) SearchNeeds(ctx context.Context, req *v1.SearchNeedsRequest) (*v1.SearchNeedsResponse, error) {
 	var res v1.SearchNeedsResponse
 	if err := c.client.CallUnary(ctx, publicServiceSearchNeedsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *publicServiceClient) ListVolunteerNeeds(ctx context.Context, req *v1.ListVolunteerNeedsRequest) (*v1.ListVolunteerNeedsResponse, error) {
+	var res v1.ListVolunteerNeedsResponse
+	if err := c.client.CallUnary(ctx, publicServiceListVolunteerNeedsSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -279,6 +307,18 @@ func (h publicServiceHandler) searchNeeds(ctx context.Context, _ connect.Spec, s
 		return err
 	}
 	res, err := h.svc.SearchNeeds(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h publicServiceHandler) listVolunteerNeeds(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListVolunteerNeedsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListVolunteerNeeds(ctx, &req)
 	if err != nil {
 		return err
 	}

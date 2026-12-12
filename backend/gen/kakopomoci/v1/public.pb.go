@@ -677,6 +677,103 @@ func (x *ListPermanentLocationsResponse) GetLocations() []*PublicLocation {
 	return nil
 }
 
+type ListVolunteerNeedsRequest struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	EmergencyId string                 `protobuf:"bytes,1,opt,name=emergency_id,json=emergencyId,proto3" json:"emergency_id,omitempty"`
+	// location_id limits the result to the needs of one location.
+	LocationId    *string `protobuf:"bytes,2,opt,name=location_id,json=locationId,proto3,oneof" json:"location_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListVolunteerNeedsRequest) Reset() {
+	*x = ListVolunteerNeedsRequest{}
+	mi := &file_kakopomoci_v1_public_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListVolunteerNeedsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListVolunteerNeedsRequest) ProtoMessage() {}
+
+func (x *ListVolunteerNeedsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_kakopomoci_v1_public_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListVolunteerNeedsRequest.ProtoReflect.Descriptor instead.
+func (*ListVolunteerNeedsRequest) Descriptor() ([]byte, []int) {
+	return file_kakopomoci_v1_public_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *ListVolunteerNeedsRequest) GetEmergencyId() string {
+	if x != nil {
+		return x.EmergencyId
+	}
+	return ""
+}
+
+func (x *ListVolunteerNeedsRequest) GetLocationId() string {
+	if x != nil && x.LocationId != nil {
+		return *x.LocationId
+	}
+	return ""
+}
+
+type ListVolunteerNeedsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Needs         []*PublicVolunteerNeed `protobuf:"bytes,1,rep,name=needs,proto3" json:"needs,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListVolunteerNeedsResponse) Reset() {
+	*x = ListVolunteerNeedsResponse{}
+	mi := &file_kakopomoci_v1_public_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListVolunteerNeedsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListVolunteerNeedsResponse) ProtoMessage() {}
+
+func (x *ListVolunteerNeedsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_kakopomoci_v1_public_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListVolunteerNeedsResponse.ProtoReflect.Descriptor instead.
+func (*ListVolunteerNeedsResponse) Descriptor() ([]byte, []int) {
+	return file_kakopomoci_v1_public_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *ListVolunteerNeedsResponse) GetNeeds() []*PublicVolunteerNeed {
+	if x != nil {
+		return x.Needs
+	}
+	return nil
+}
+
 var File_kakopomoci_v1_public_proto protoreflect.FileDescriptor
 
 const file_kakopomoci_v1_public_proto_rawDesc = "" +
@@ -723,13 +820,21 @@ const file_kakopomoci_v1_public_proto_rawDesc = "" +
 	"\amatches\x18\x01 \x03(\v2\x18.kakopomoci.v1.NeedMatchR\amatches\"\x1f\n" +
 	"\x1dListPermanentLocationsRequest\"]\n" +
 	"\x1eListPermanentLocationsResponse\x12;\n" +
-	"\tlocations\x18\x01 \x03(\v2\x1d.kakopomoci.v1.PublicLocationR\tlocations2\xff\x04\n" +
+	"\tlocations\x18\x01 \x03(\v2\x1d.kakopomoci.v1.PublicLocationR\tlocations\"\x88\x01\n" +
+	"\x19ListVolunteerNeedsRequest\x12+\n" +
+	"\femergency_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\vemergencyId\x12.\n" +
+	"\vlocation_id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x00R\n" +
+	"locationId\x88\x01\x01B\x0e\n" +
+	"\f_location_id\"V\n" +
+	"\x1aListVolunteerNeedsResponse\x128\n" +
+	"\x05needs\x18\x01 \x03(\v2\".kakopomoci.v1.PublicVolunteerNeedR\x05needs2\xf3\x05\n" +
 	"\rPublicService\x12i\n" +
 	"\x0fListEmergencies\x12%.kakopomoci.v1.ListEmergenciesRequest\x1a&.kakopomoci.v1.ListEmergenciesResponse\"\a\x88\xb5\x18\x01\x90\x02\x01\x12`\n" +
 	"\fGetEmergency\x12\".kakopomoci.v1.GetEmergencyRequest\x1a#.kakopomoci.v1.GetEmergencyResponse\"\a\x88\xb5\x18\x01\x90\x02\x01\x12c\n" +
 	"\rListLocations\x12#.kakopomoci.v1.ListLocationsRequest\x1a$.kakopomoci.v1.ListLocationsResponse\"\a\x88\xb5\x18\x01\x90\x02\x01\x12]\n" +
 	"\vGetLocation\x12!.kakopomoci.v1.GetLocationRequest\x1a\".kakopomoci.v1.GetLocationResponse\"\a\x88\xb5\x18\x01\x90\x02\x01\x12]\n" +
-	"\vSearchNeeds\x12!.kakopomoci.v1.SearchNeedsRequest\x1a\".kakopomoci.v1.SearchNeedsResponse\"\a\x88\xb5\x18\x01\x90\x02\x01\x12~\n" +
+	"\vSearchNeeds\x12!.kakopomoci.v1.SearchNeedsRequest\x1a\".kakopomoci.v1.SearchNeedsResponse\"\a\x88\xb5\x18\x01\x90\x02\x01\x12r\n" +
+	"\x12ListVolunteerNeeds\x12(.kakopomoci.v1.ListVolunteerNeedsRequest\x1a).kakopomoci.v1.ListVolunteerNeedsResponse\"\a\x88\xb5\x18\x01\x90\x02\x01\x12~\n" +
 	"\x16ListPermanentLocations\x12,.kakopomoci.v1.ListPermanentLocationsRequest\x1a-.kakopomoci.v1.ListPermanentLocationsResponse\"\a\x88\xb5\x18\x01\x90\x02\x01B\xbf\x01\n" +
 	"\x11com.kakopomoci.v1B\vPublicProtoP\x01ZHgithub.com/dusansimic/kako-pomoci/backend/gen/kakopomoci/v1;kakopomociv1\xa2\x02\x03KXX\xaa\x02\rKakopomoci.V1\xca\x02\rKakopomoci\\V1\xe2\x02\x19Kakopomoci\\V1\\GPBMetadata\xea\x02\x0eKakopomoci::V1b\x06proto3"
 
@@ -745,7 +850,7 @@ func file_kakopomoci_v1_public_proto_rawDescGZIP() []byte {
 	return file_kakopomoci_v1_public_proto_rawDescData
 }
 
-var file_kakopomoci_v1_public_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_kakopomoci_v1_public_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_kakopomoci_v1_public_proto_goTypes = []any{
 	(*ListEmergenciesRequest)(nil),         // 0: kakopomoci.v1.ListEmergenciesRequest
 	(*ListEmergenciesResponse)(nil),        // 1: kakopomoci.v1.ListEmergenciesResponse
@@ -760,45 +865,50 @@ var file_kakopomoci_v1_public_proto_goTypes = []any{
 	(*SearchNeedsResponse)(nil),            // 10: kakopomoci.v1.SearchNeedsResponse
 	(*ListPermanentLocationsRequest)(nil),  // 11: kakopomoci.v1.ListPermanentLocationsRequest
 	(*ListPermanentLocationsResponse)(nil), // 12: kakopomoci.v1.ListPermanentLocationsResponse
-	(*PublicEmergency)(nil),                // 13: kakopomoci.v1.PublicEmergency
-	(LocationKind)(0),                      // 14: kakopomoci.v1.LocationKind
-	(*LatLng)(nil),                         // 15: kakopomoci.v1.LatLng
-	(*PublicSite)(nil),                     // 16: kakopomoci.v1.PublicSite
-	(*PublicSupplyNeed)(nil),               // 17: kakopomoci.v1.PublicSupplyNeed
-	(*PublicVolunteerNeed)(nil),            // 18: kakopomoci.v1.PublicVolunteerNeed
-	(*PublicLocation)(nil),                 // 19: kakopomoci.v1.PublicLocation
+	(*ListVolunteerNeedsRequest)(nil),      // 13: kakopomoci.v1.ListVolunteerNeedsRequest
+	(*ListVolunteerNeedsResponse)(nil),     // 14: kakopomoci.v1.ListVolunteerNeedsResponse
+	(*PublicEmergency)(nil),                // 15: kakopomoci.v1.PublicEmergency
+	(LocationKind)(0),                      // 16: kakopomoci.v1.LocationKind
+	(*LatLng)(nil),                         // 17: kakopomoci.v1.LatLng
+	(*PublicSite)(nil),                     // 18: kakopomoci.v1.PublicSite
+	(*PublicSupplyNeed)(nil),               // 19: kakopomoci.v1.PublicSupplyNeed
+	(*PublicVolunteerNeed)(nil),            // 20: kakopomoci.v1.PublicVolunteerNeed
+	(*PublicLocation)(nil),                 // 21: kakopomoci.v1.PublicLocation
 }
 var file_kakopomoci_v1_public_proto_depIdxs = []int32{
-	13, // 0: kakopomoci.v1.ListEmergenciesResponse.emergencies:type_name -> kakopomoci.v1.PublicEmergency
-	13, // 1: kakopomoci.v1.GetEmergencyResponse.emergency:type_name -> kakopomoci.v1.PublicEmergency
-	14, // 2: kakopomoci.v1.ListLocationsRequest.kinds:type_name -> kakopomoci.v1.LocationKind
-	15, // 3: kakopomoci.v1.ListLocationsRequest.near:type_name -> kakopomoci.v1.LatLng
-	16, // 4: kakopomoci.v1.ListLocationsResponse.sites:type_name -> kakopomoci.v1.PublicSite
-	16, // 5: kakopomoci.v1.GetLocationResponse.site:type_name -> kakopomoci.v1.PublicSite
-	17, // 6: kakopomoci.v1.GetLocationResponse.needs:type_name -> kakopomoci.v1.PublicSupplyNeed
-	18, // 7: kakopomoci.v1.GetLocationResponse.volunteer_needs:type_name -> kakopomoci.v1.PublicVolunteerNeed
-	15, // 8: kakopomoci.v1.SearchNeedsRequest.near:type_name -> kakopomoci.v1.LatLng
-	17, // 9: kakopomoci.v1.NeedMatch.need:type_name -> kakopomoci.v1.PublicSupplyNeed
-	16, // 10: kakopomoci.v1.NeedMatch.site:type_name -> kakopomoci.v1.PublicSite
+	15, // 0: kakopomoci.v1.ListEmergenciesResponse.emergencies:type_name -> kakopomoci.v1.PublicEmergency
+	15, // 1: kakopomoci.v1.GetEmergencyResponse.emergency:type_name -> kakopomoci.v1.PublicEmergency
+	16, // 2: kakopomoci.v1.ListLocationsRequest.kinds:type_name -> kakopomoci.v1.LocationKind
+	17, // 3: kakopomoci.v1.ListLocationsRequest.near:type_name -> kakopomoci.v1.LatLng
+	18, // 4: kakopomoci.v1.ListLocationsResponse.sites:type_name -> kakopomoci.v1.PublicSite
+	18, // 5: kakopomoci.v1.GetLocationResponse.site:type_name -> kakopomoci.v1.PublicSite
+	19, // 6: kakopomoci.v1.GetLocationResponse.needs:type_name -> kakopomoci.v1.PublicSupplyNeed
+	20, // 7: kakopomoci.v1.GetLocationResponse.volunteer_needs:type_name -> kakopomoci.v1.PublicVolunteerNeed
+	17, // 8: kakopomoci.v1.SearchNeedsRequest.near:type_name -> kakopomoci.v1.LatLng
+	19, // 9: kakopomoci.v1.NeedMatch.need:type_name -> kakopomoci.v1.PublicSupplyNeed
+	18, // 10: kakopomoci.v1.NeedMatch.site:type_name -> kakopomoci.v1.PublicSite
 	9,  // 11: kakopomoci.v1.SearchNeedsResponse.matches:type_name -> kakopomoci.v1.NeedMatch
-	19, // 12: kakopomoci.v1.ListPermanentLocationsResponse.locations:type_name -> kakopomoci.v1.PublicLocation
-	0,  // 13: kakopomoci.v1.PublicService.ListEmergencies:input_type -> kakopomoci.v1.ListEmergenciesRequest
-	2,  // 14: kakopomoci.v1.PublicService.GetEmergency:input_type -> kakopomoci.v1.GetEmergencyRequest
-	4,  // 15: kakopomoci.v1.PublicService.ListLocations:input_type -> kakopomoci.v1.ListLocationsRequest
-	6,  // 16: kakopomoci.v1.PublicService.GetLocation:input_type -> kakopomoci.v1.GetLocationRequest
-	8,  // 17: kakopomoci.v1.PublicService.SearchNeeds:input_type -> kakopomoci.v1.SearchNeedsRequest
-	11, // 18: kakopomoci.v1.PublicService.ListPermanentLocations:input_type -> kakopomoci.v1.ListPermanentLocationsRequest
-	1,  // 19: kakopomoci.v1.PublicService.ListEmergencies:output_type -> kakopomoci.v1.ListEmergenciesResponse
-	3,  // 20: kakopomoci.v1.PublicService.GetEmergency:output_type -> kakopomoci.v1.GetEmergencyResponse
-	5,  // 21: kakopomoci.v1.PublicService.ListLocations:output_type -> kakopomoci.v1.ListLocationsResponse
-	7,  // 22: kakopomoci.v1.PublicService.GetLocation:output_type -> kakopomoci.v1.GetLocationResponse
-	10, // 23: kakopomoci.v1.PublicService.SearchNeeds:output_type -> kakopomoci.v1.SearchNeedsResponse
-	12, // 24: kakopomoci.v1.PublicService.ListPermanentLocations:output_type -> kakopomoci.v1.ListPermanentLocationsResponse
-	19, // [19:25] is the sub-list for method output_type
-	13, // [13:19] is the sub-list for method input_type
-	13, // [13:13] is the sub-list for extension type_name
-	13, // [13:13] is the sub-list for extension extendee
-	0,  // [0:13] is the sub-list for field type_name
+	21, // 12: kakopomoci.v1.ListPermanentLocationsResponse.locations:type_name -> kakopomoci.v1.PublicLocation
+	20, // 13: kakopomoci.v1.ListVolunteerNeedsResponse.needs:type_name -> kakopomoci.v1.PublicVolunteerNeed
+	0,  // 14: kakopomoci.v1.PublicService.ListEmergencies:input_type -> kakopomoci.v1.ListEmergenciesRequest
+	2,  // 15: kakopomoci.v1.PublicService.GetEmergency:input_type -> kakopomoci.v1.GetEmergencyRequest
+	4,  // 16: kakopomoci.v1.PublicService.ListLocations:input_type -> kakopomoci.v1.ListLocationsRequest
+	6,  // 17: kakopomoci.v1.PublicService.GetLocation:input_type -> kakopomoci.v1.GetLocationRequest
+	8,  // 18: kakopomoci.v1.PublicService.SearchNeeds:input_type -> kakopomoci.v1.SearchNeedsRequest
+	13, // 19: kakopomoci.v1.PublicService.ListVolunteerNeeds:input_type -> kakopomoci.v1.ListVolunteerNeedsRequest
+	11, // 20: kakopomoci.v1.PublicService.ListPermanentLocations:input_type -> kakopomoci.v1.ListPermanentLocationsRequest
+	1,  // 21: kakopomoci.v1.PublicService.ListEmergencies:output_type -> kakopomoci.v1.ListEmergenciesResponse
+	3,  // 22: kakopomoci.v1.PublicService.GetEmergency:output_type -> kakopomoci.v1.GetEmergencyResponse
+	5,  // 23: kakopomoci.v1.PublicService.ListLocations:output_type -> kakopomoci.v1.ListLocationsResponse
+	7,  // 24: kakopomoci.v1.PublicService.GetLocation:output_type -> kakopomoci.v1.GetLocationResponse
+	10, // 25: kakopomoci.v1.PublicService.SearchNeeds:output_type -> kakopomoci.v1.SearchNeedsResponse
+	14, // 26: kakopomoci.v1.PublicService.ListVolunteerNeeds:output_type -> kakopomoci.v1.ListVolunteerNeedsResponse
+	12, // 27: kakopomoci.v1.PublicService.ListPermanentLocations:output_type -> kakopomoci.v1.ListPermanentLocationsResponse
+	21, // [21:28] is the sub-list for method output_type
+	14, // [14:21] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_kakopomoci_v1_public_proto_init() }
@@ -810,13 +920,14 @@ func file_kakopomoci_v1_public_proto_init() {
 	file_kakopomoci_v1_options_proto_init()
 	file_kakopomoci_v1_public_proto_msgTypes[4].OneofWrappers = []any{}
 	file_kakopomoci_v1_public_proto_msgTypes[8].OneofWrappers = []any{}
+	file_kakopomoci_v1_public_proto_msgTypes[13].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_kakopomoci_v1_public_proto_rawDesc), len(file_kakopomoci_v1_public_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   13,
+			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
