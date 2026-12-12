@@ -87,6 +87,16 @@ function bundles(latin: Record<string, Json>): Resource {
   }
 }
 
+/** importWithRetry runs a dynamic import again once, if the first try fails. */
+async function importWithRetry<T>(load: () => Promise<T>): Promise<T> {
+  try {
+    return await load()
+  } catch {
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    return load()
+  }
+}
+
 /**
  * loadNamespaces makes sure the namespaces are loaded for both scripts. Panel, admin and
  * auth routes call it before they render. Cyrillic is generated from the Latin text.
@@ -100,7 +110,7 @@ export async function loadNamespaces(
   )
   await Promise.all(
     missing.map(async (ns) => {
-      const latin = (await lazyLoaders[ns]()).default
+      const latin = (await importWithRetry(lazyLoaders[ns])).default
       const all = bundles({ [ns]: latin })
       for (const [lng, tree] of Object.entries(all)) {
         instance.addResourceBundle(lng, ns, tree[ns], true, true)

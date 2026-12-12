@@ -38,6 +38,12 @@
     "generic": "Došlo je do greške. Pokušajte ponovo.",
     "network": "Nema veze sa serverom. Proverite internet vezu.",
     "title": "Nešto nije u redu",
+    "chunk": {
+      "title": "Učitavanje nije uspelo",
+      "reloading": "Osvežavam stranicu…",
+      "failed": "Deo aplikacije nije mogao da se učita. Proverite internet vezu i osvežite stranicu.",
+      "reload": "Osveži stranicu"
+    },
     "notFound": {
       "title": "Stranica nije pronađena",
       "text": "Stranica koju tražite ne postoji ili je premeštena."
