@@ -30,19 +30,40 @@ export function buildRoutes(ctx: AppContext): RouteObject[] {
         {
           Component: PublicLayout,
           children: [
-            { index: true, ...placeholder("public:pages.home.title") },
-            { path: "v/:slug", ...placeholder("public:pages.emergency.title") },
+            {
+              index: true,
+              lazy: async () => ({
+                Component: (await import("@/features/public/home-page"))
+                  .HomePage,
+              }),
+            },
+            {
+              path: "v/:slug",
+              lazy: async () => ({
+                Component: (await import("@/features/public/emergency-page"))
+                  .EmergencyPage,
+              }),
+            },
             {
               path: "v/:slug/pomoc",
-              ...placeholder("public:pages.help.title"),
+              lazy: async () => ({
+                Component: (await import("@/features/public/help-page"))
+                  .HelpPage,
+              }),
             },
             {
               path: "v/:slug/potrebna-pomoc",
-              ...placeholder("public:pages.needHelp.title"),
+              lazy: async () => ({
+                Component: (await import("@/features/public/need-help-page"))
+                  .NeedHelpPage,
+              }),
             },
             {
               path: "v/:slug/lokacija/:id",
-              ...placeholder("public:pages.location.title"),
+              lazy: async () => ({
+                Component: (await import("@/features/public/location-page"))
+                  .LocationPage,
+              }),
             },
             {
               path: "prijava",
