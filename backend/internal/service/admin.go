@@ -253,7 +253,7 @@ func (s *AdminService) ResetPassword(ctx context.Context, req *kakopomociv1.Rese
 }
 
 // ListSessions returns the active sessions of all users, or of one user.
-// Revoked and expired sessions are not listed (include_revoked is not supported yet).
+// Revoked and expired sessions are listed only with include_revoked.
 func (s *AdminService) ListSessions(ctx context.Context, req *kakopomociv1.ListSessionsRequest) (*kakopomociv1.ListSessionsResponse, error) {
 	userID, err := optUUID(req.UserId, "user_id")
 	if err != nil {
@@ -265,7 +265,7 @@ func (s *AdminService) ListSessions(ctx context.Context, req *kakopomociv1.ListS
 	}
 	size := pageSize(req.GetPageSize())
 
-	rows, err := sqlc.New(s.Pool).ListSessions(ctx, sqlc.ListSessionsParams{UserID: userID, AfterID: after, Lim: size + 1})
+	rows, err := sqlc.New(s.Pool).ListSessions(ctx, sqlc.ListSessionsParams{IncludeRevoked: req.GetIncludeRevoked(), UserID: userID, AfterID: after, Lim: size + 1})
 	if err != nil {
 		return nil, rpcerr.Map(err)
 	}

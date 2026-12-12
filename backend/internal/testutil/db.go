@@ -126,6 +126,38 @@ func NewDB(t testing.TB) *pgxpool.Pool {
 	return pool
 }
 
+// NewEmptyDatabaseURL creates a database without any migration and returns its
+// connection string. The database is dropped when the test ends.
+func NewEmptyDatabaseURL(t testing.TB) string {
+	t.Helper()
+	ctx := context.Background()
+	name := "t_" + randomHex(6)
+	admin, err := pgx.Connect(ctx, adminURL)
+	if err != nil {
+		t.Fatalf("connect admin: %v", err)
+	}
+	defer func() { _ = admin.Close(ctx) }()
+	if _, err := admin.Exec(ctx, "CREATE DATABASE "+name); err != nil {
+		t.Fatalf("create database %s: %v", name, err)
+	}
+	t.Cleanup(func() {
+		conn, err := pgx.Connect(ctx, adminURL)
+		if err != nil {
+			t.Errorf("connect admin for cleanup: %v", err)
+			return
+		}
+		defer func() { _ = conn.Close(ctx) }()
+		if _, err := conn.Exec(ctx, "DROP DATABASE IF EXISTS "+name+" WITH (FORCE)"); err != nil {
+			t.Errorf("drop database %s: %v", name, err)
+		}
+	})
+	u, err := withDatabase(adminURL, name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return u
+}
+
 func withDatabase(rawURL, name string) (string, error) {
 	u, err := url.Parse(rawURL)
 	if err != nil {

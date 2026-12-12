@@ -44,12 +44,12 @@ SELECT * FROM sessions
 WHERE user_id = @user_id AND revoked_at IS NULL AND expires_at > now()
 ORDER BY last_seen_at DESC;
 
--- Admin: all active sessions, optionally of one user. Keyset on id (newest first).
+-- Admin: active sessions (or all with include_revoked), optionally of one user. Keyset on id (newest first).
 -- name: ListSessions :many
 SELECT s.*, u.username, u.display_name
 FROM sessions s
 JOIN users u ON u.id = s.user_id
-WHERE s.revoked_at IS NULL AND s.expires_at > now()
+WHERE (@include_revoked::bool OR (s.revoked_at IS NULL AND s.expires_at > now()))
   AND (sqlc.narg('user_id')::uuid IS NULL OR s.user_id = sqlc.narg('user_id')::uuid)
   AND (sqlc.narg('after_id')::uuid IS NULL OR s.id < sqlc.narg('after_id')::uuid)
 ORDER BY s.id DESC

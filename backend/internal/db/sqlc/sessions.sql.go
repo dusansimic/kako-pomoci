@@ -140,17 +140,18 @@ const listSessions = `-- name: ListSessions :many
 SELECT s.id, s.verifier_hash, s.user_id, s.created_at, s.last_seen_at, s.expires_at, s.revoked_at, s.ip, s.user_agent, u.username, u.display_name
 FROM sessions s
 JOIN users u ON u.id = s.user_id
-WHERE s.revoked_at IS NULL AND s.expires_at > now()
-  AND ($1::uuid IS NULL OR s.user_id = $1::uuid)
-  AND ($2::uuid IS NULL OR s.id < $2::uuid)
+WHERE ($1::bool OR (s.revoked_at IS NULL AND s.expires_at > now()))
+  AND ($2::uuid IS NULL OR s.user_id = $2::uuid)
+  AND ($3::uuid IS NULL OR s.id < $3::uuid)
 ORDER BY s.id DESC
-LIMIT $3
+LIMIT $4
 `
 
 type ListSessionsParams struct {
-	UserID  *uuid.UUID
-	AfterID *uuid.UUID
-	Lim     int32
+	IncludeRevoked bool
+	UserID         *uuid.UUID
+	AfterID        *uuid.UUID
+	Lim            int32
 }
 
 type ListSessionsRow struct {
@@ -167,9 +168,14 @@ type ListSessionsRow struct {
 	DisplayName  string
 }
 
-// Admin: all active sessions, optionally of one user. Keyset on id (newest first).
+// Admin: active sessions (or all with include_revoked), optionally of one user. Keyset on id (newest first).
 func (q *Queries) ListSessions(ctx context.Context, arg ListSessionsParams) ([]ListSessionsRow, error) {
-	rows, err := q.db.Query(ctx, listSessions, arg.UserID, arg.AfterID, arg.Lim)
+	rows, err := q.db.Query(ctx, listSessions,
+		arg.IncludeRevoked,
+		arg.UserID,
+		arg.AfterID,
+		arg.Lim,
+	)
 	if err != nil {
 		return nil, err
 	}

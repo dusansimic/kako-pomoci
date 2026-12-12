@@ -80,7 +80,7 @@ func NewHandler(opts Options) http.Handler {
 		Pool:     opts.Pool,
 		Sessions: sessions,
 		Cookies:  cookies,
-		Limiter:  auth.NewLoginLimiter(),
+		Limiter:  loginLimiter(cfg),
 		Log:      log,
 	})
 	rpcMux := http.NewServeMux()
@@ -213,4 +213,12 @@ func nonEmpty(s, def string) string {
 		return def
 	}
 	return s
+}
+
+// loginLimiter builds the login rate limiter from the configuration.
+func loginLimiter(cfg config.Config) *auth.LoginLimiter {
+	if cfg.LoginRate > 0 {
+		return auth.NewLoginLimiterRate(cfg.LoginRate)
+	}
+	return auth.NewLoginLimiter()
 }

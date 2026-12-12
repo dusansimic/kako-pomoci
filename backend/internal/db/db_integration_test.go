@@ -345,3 +345,39 @@ func TestWithTxRollsBack(t *testing.T) {
 		t.Fatalf("users after rollback = %d err=%v", n, err)
 	}
 }
+
+// A pool opened before the migrations ran must fail instead of keeping
+// connections without the enum types. After the migrations a new pool works.
+func TestNewPoolBeforeMigrations(t *testing.T) {
+	ctx := context.Background()
+	url := testutil.NewEmptyDatabaseURL(t)
+
+	if pool, err := db.NewPool(ctx, url); err == nil {
+		pool.Close()
+		t.Fatal("NewPool succeeded on a database without migrations")
+	} else if !errors.Is(err, db.ErrTypesMissing) {
+		t.Fatalf("error = %v, want ErrTypesMissing", err)
+	}
+
+	sqlDB, err := db.OpenSQL(url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = sqlDB.Close() }()
+	if err := db.MigrateUp(ctx, sqlDB); err != nil {
+		t.Fatal(err)
+	}
+
+	pool, err := db.NewPool(ctx, url)
+	if err != nil {
+		t.Fatalf("NewPool after migrations: %v", err)
+	}
+	defer pool.Close()
+	var roles []sqlc.UserRole
+	if err := pool.QueryRow(ctx, "SELECT enum_range(NULL::user_role)").Scan(&roles); err != nil {
+		t.Fatalf("enum array scan: %v", err)
+	}
+	if len(roles) == 0 {
+		t.Fatal("no roles decoded")
+	}
+}

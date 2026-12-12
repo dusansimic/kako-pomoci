@@ -41,6 +41,9 @@ func TestLoadDefaults(t *testing.T) {
 	if cfg.GoogleEnabled() {
 		t.Error("google must be off")
 	}
+	if cfg.LoginRate != 5 {
+		t.Errorf("LoginRate = %d, want 5", cfg.LoginRate)
+	}
 	if cfg.LogLevel != slog.LevelInfo {
 		t.Errorf("level = %v", cfg.LogLevel)
 	}
@@ -75,6 +78,7 @@ func TestLoadValues(t *testing.T) {
 	e["SESSION_MAX"] = "2h"
 	e["TRUSTED_PROXY_CIDRS"] = "10.0.0.0/8, 192.168.1.5"
 	e["LOG_LEVEL"] = "debug"
+	e["LOGIN_RATE_PER_MINUTE"] = "600"
 	e["GOOGLE_CLIENT_ID"] = "id"
 	e["GOOGLE_CLIENT_SECRET"] = "secret"
 	e["OAUTH_STATE_SECRET"] = strings.Repeat("x", 32)
@@ -84,6 +88,9 @@ func TestLoadValues(t *testing.T) {
 	}
 	if cfg.HTTPAddr != ":9000" || cfg.SessionIdle != time.Hour || cfg.SessionMax != 2*time.Hour {
 		t.Errorf("cfg = %+v", cfg)
+	}
+	if cfg.LoginRate != 600 {
+		t.Errorf("LoginRate = %d, want 600", cfg.LoginRate)
 	}
 	if len(cfg.TrustedProxies) != 2 || cfg.TrustedProxies[1].String() != "192.168.1.5/32" {
 		t.Errorf("proxies = %v", cfg.TrustedProxies)
@@ -113,6 +120,7 @@ func TestLoadErrors(t *testing.T) {
 		{"bad bool", func(m map[string]string) { m["COOKIE_SECURE"] = "maybe" }, "COOKIE_SECURE"},
 		{"bad duration", func(m map[string]string) { m["SESSION_IDLE"] = "soon" }, "SESSION_IDLE"},
 		{"idle longer than max", func(m map[string]string) { m["SESSION_IDLE"] = "10h"; m["SESSION_MAX"] = "1h" }, "SESSION_IDLE"},
+		{"bad login rate", func(m map[string]string) { m["LOGIN_RATE_PER_MINUTE"] = "0" }, "LOGIN_RATE_PER_MINUTE"},
 		{"bad cidr", func(m map[string]string) { m["TRUSTED_PROXY_CIDRS"] = "nope" }, "TRUSTED_PROXY_CIDRS"},
 		{"half google", func(m map[string]string) { m["GOOGLE_CLIENT_ID"] = "id" }, "GOOGLE_CLIENT_ID"},
 		{"short state secret", func(m map[string]string) {
