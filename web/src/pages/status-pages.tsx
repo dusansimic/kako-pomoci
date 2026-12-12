@@ -1,7 +1,13 @@
+import { useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Link, isRouteErrorResponse, useRouteError } from "react-router"
 
 import { Button } from "@/components/ui/button"
+import {
+  isChunkLoadError,
+  reloadedRecently,
+  reloadOnceForChunkError,
+} from "@/lib/chunk-reload"
 import { errorMessage } from "@/lib/errors"
 
 function StatusPage({
@@ -57,10 +63,41 @@ export function ForbiddenPage() {
   )
 }
 
+/** ChunkError handles a lazy chunk that failed to load: one automatic reload, then a button. */
+function ChunkError() {
+  const { t } = useTranslation()
+  // Read once at mount: the effect below sets the guard.
+  const [blocked] = useState(reloadedRecently)
+  useEffect(() => {
+    if (!blocked) reloadOnceForChunkError()
+  }, [blocked])
+  if (!blocked) {
+    return (
+      <StatusPage
+        title={t("common:errors.chunk.title")}
+        text={t("common:errors.chunk.reloading")}
+        action={<span />}
+      />
+    )
+  }
+  return (
+    <StatusPage
+      title={t("common:errors.chunk.title")}
+      text={t("common:errors.chunk.failed")}
+      action={
+        <Button onClick={() => window.location.reload()}>
+          {t("common:errors.chunk.reload")}
+        </Button>
+      }
+    />
+  )
+}
+
 /** RouteError is the errorElement of the router. */
 export function RouteError() {
   const { t } = useTranslation()
   const error = useRouteError()
+  if (isChunkLoadError(error)) return <ChunkError />
   if (isRouteErrorResponse(error)) {
     if (error.status === 404) return <NotFoundPage />
     if (error.status === 403) return <ForbiddenPage />
