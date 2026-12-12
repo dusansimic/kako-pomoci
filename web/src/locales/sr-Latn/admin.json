@@ -6,8 +6,107 @@
     "audit": "Dnevnik izmena"
   },
   "pages": {
-    "users": { "title": "Korisnici" },
-    "sessions": { "title": "Sesije" },
-    "audit": { "title": "Dnevnik izmena" }
+    "users": {
+      "title": "Korisnici"
+    },
+    "sessions": {
+      "title": "Sesije"
+    },
+    "audit": {
+      "title": "Dnevnik izmena"
+    }
+  },
+  "validation": {
+    "required": "Polje je obavezno.",
+    "username": "Korisničko ime: 3 do 50 znakova (slova, brojevi, tačka, crtica, donja crta).",
+    "email": "Unesite ispravnu e-adresu.",
+    "password": "Lozinka mora imati najmanje {{count}} znakova."
+  },
+  "users": {
+    "create": "Novi korisnik",
+    "createTitle": "Novi korisnik",
+    "createHint": "Ako ostavite lozinku praznom, korisnik se prijavljuje samo preko Google naloga.",
+    "editTitle": "Izmena korisnika",
+    "empty": "Nema korisnika.",
+    "searchPlaceholder": "Korisničko ime, ime ili e-adresa",
+    "created": "Korisnik je napravljen.",
+    "updated": "Korisnik je izmenjen.",
+    "disabledBadge": "Onemogućen",
+    "disable": "Onemogući",
+    "disabledDone": "Korisnik je onemogućen.",
+    "disableConfirm": {
+      "title": "Onemogućavanje korisnika",
+      "text": "Onemogućiti korisnika „{{username}}“? Biće odmah odjavljen."
+    },
+    "enable": "Omogući",
+    "enabled": "Korisnik je omogućen.",
+    "enableConfirm": {
+      "title": "Omogućavanje korisnika",
+      "text": "Ponovo omogućiti korisnika „{{username}}“?"
+    },
+    "resetPassword": "Nova lozinka",
+    "resetConfirm": {
+      "title": "Resetovanje lozinke",
+      "text": "Napraviti privremenu lozinku za „{{username}}“? Stara lozinka prestaje da važi."
+    },
+    "password": "Lozinka",
+    "noLogin": "Nema načina prijave",
+    "tempPassword": {
+      "title": "Privremena lozinka",
+      "text": "Nova lozinka za korisnika „{{username}}“:",
+      "once": "Lozinka se prikazuje samo sada. Prosledite je korisniku i recite mu da je promeni.",
+      "copy": "Kopiraj lozinku",
+      "copied": "Lozinka je kopirana."
+    },
+    "fields": {
+      "user": "Korisnik",
+      "username": "Korisničko ime",
+      "email": "E-adresa",
+      "displayName": "Prikazano ime",
+      "role": "Uloga",
+      "password": "Lozinka (nije obavezno)",
+      "passwordHint": "Najmanje 10 znakova. Prazno znači samo Google prijava.",
+      "login": "Prijava",
+      "lastLogin": "Poslednja prijava"
+    }
+  },
+  "sessions": {
+    "empty": "Nema sesija.",
+    "showRevoked": "Prikaži opozvane",
+    "current": "Ova sesija",
+    "revokedBadge": "Opozvana",
+    "revoked": "Sesija je opozvana.",
+    "revokedCount": "Opozvano sesija: {{count}}",
+    "revokeAll": "Opozovi sve sesije korisnika",
+    "revokeAllConfirm": {
+      "title": "Opoziv svih sesija",
+      "text": "Odjaviti korisnika „{{username}}“ sa svih uređaja?"
+    },
+    "revokeConfirm": {
+      "title": "Opoziv sesije",
+      "text": "Opozvati ovu sesiju korisnika „{{username}}“? Biće odjavljen sa tog uređaja."
+    },
+    "fields": {
+      "user": "Korisnik",
+      "device": "Uređaj",
+      "created": "Počela",
+      "lastSeen": "Poslednja aktivnost",
+      "expires": "Ističe"
+    }
+  },
+  "audit": {
+    "empty": "Nema zapisa za izabrane filtere.",
+    "entityPlaceholder": "na primer emergency",
+    "showData": "Prikaži podatke",
+    "fields": {
+      "when": "Vreme",
+      "user": "Korisnik",
+      "action": "Radnja",
+      "entity": "Objekat",
+      "entityType": "Vrsta objekta",
+      "data": "Podaci",
+      "from": "Od datuma",
+      "to": "Do datuma"
+    }
   }
 }

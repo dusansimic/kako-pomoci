@@ -20,15 +20,33 @@
     "menu": "Korisnički meni"
   },
   "pages": {
-    "dashboard": { "title": "Pregled" },
-    "emergencies": { "title": "Vanredne situacije" },
-    "locations": { "title": "Lokacije" },
-    "items": { "title": "Artikli" },
-    "sites": { "title": "Lokacije situacije" },
-    "requests": { "title": "Potrebe" },
-    "intake": { "title": "Prijem donacija" },
-    "stock": { "title": "Zalihe" },
-    "volunteers": { "title": "Volonteri" }
+    "dashboard": {
+      "title": "Pregled"
+    },
+    "emergencies": {
+      "title": "Vanredne situacije"
+    },
+    "locations": {
+      "title": "Lokacije"
+    },
+    "items": {
+      "title": "Artikli"
+    },
+    "sites": {
+      "title": "Lokacije situacije"
+    },
+    "requests": {
+      "title": "Potrebe"
+    },
+    "intake": {
+      "title": "Prijem donacija"
+    },
+    "stock": {
+      "title": "Zalihe"
+    },
+    "volunteers": {
+      "title": "Volonteri"
+    }
   },
   "account": {
     "title": "Moj nalog",
@@ -57,6 +75,296 @@
       "required": "Polje je obavezno.",
       "min": "Lozinka mora imati najmanje {{count}} znakova.",
       "mismatch": "Lozinke se ne poklapaju."
+    }
+  },
+  "common": {
+    "actions": "Radnje",
+    "all": "Sve",
+    "archive": "Arhiviraj",
+    "cancel": "Otkaži",
+    "close": "Zatvori",
+    "confirm": "Potvrdi",
+    "edit": "Izmeni",
+    "loadMore": "Učitaj još",
+    "noResults": "Nema rezultata.",
+    "restore": "Vrati",
+    "save": "Sačuvaj",
+    "search": "Pretraga"
+  },
+  "errors": {
+    "alreadyExists": "Takva stavka već postoji.",
+    "invalidArgument": "Uneti podaci nisu ispravni. Proverite polja i pokušajte ponovo.",
+    "permissionDenied": "Nemate dozvolu za ovu radnju.",
+    "notFound": "Stavka nije pronađena. Možda je već obrisana.",
+    "failedPrecondition": "Radnja trenutno nije moguća (na primer, nema dovoljno zaliha ili je stavka već u tom stanju).",
+    "unauthenticated": "Sesija je istekla. Prijavite se ponovo."
+  },
+  "validation": {
+    "required": "Polje je obavezno.",
+    "count": "Unesite ceo broj od 0 do 1.000.000.",
+    "differentSites": "Izaberite različite lokacije.",
+    "email": "Unesite ispravnu e-adresu.",
+    "endsAfterStart": "Kraj mora biti posle početka.",
+    "lat": "Geografska širina mora biti broj od -90 do 90.",
+    "lng": "Geografska dužina mora biti broj od -180 do 180.",
+    "people": "Unesite ceo broj od 1 do 100000.",
+    "quantity": "Unesite količinu veću od nule (najviše 2 decimale).",
+    "signedQuantity": "Unesite količinu različitu od nule (može sa znakom minus, najviše 2 decimale).",
+    "skills": "Svaka veština može imati najviše 50 znakova.",
+    "slug": "Samo mala slova bez dijakritika, brojevi i crtice (na primer poplave-2026).",
+    "url": "Adresa mora počinjati sa http:// ili https://.",
+    "zoom": "Zumiranje mora biti ceo broj od 1 do 22."
+  },
+  "enums": {
+    "emergencyKind": {
+      "flood": "Poplava",
+      "fire": "Požar",
+      "earthquake": "Zemljotres",
+      "storm": "Oluja",
+      "other": "Ostalo"
+    },
+    "volunteerStatus": {
+      "open": "Traži se",
+      "filled": "Popunjeno",
+      "cancelled": "Otkazano",
+      "unspecified": "Nepoznato"
+    },
+    "movementKind": {
+      "donationIn": "Donacija",
+      "transferIn": "Prenos (ulaz)",
+      "distributionOut": "Podela",
+      "transferOut": "Prenos (izlaz)",
+      "adjustment": "Korekcija",
+      "unspecified": "Nepoznato"
+    }
+  },
+  "dashboard": {
+    "pickEmergency": "Izaberite vanrednu situaciju",
+    "noEmergencies": "Još nema vanrednih situacija.",
+    "openRequests": "Otvorene potrebe po prioritetu",
+    "donations24h": "Donacije u poslednja 24 sata",
+    "sites": "Lokacije po statusu",
+    "openVolunteerNeeds": "Otvorene potrebe za volonterima",
+    "donationsPerDay": "Donacije po danima",
+    "donationEntries": "Unosa donacija"
+  },
+  "emergencies": {
+    "create": "Nova vanredna situacija",
+    "createTitle": "Nova vanredna situacija",
+    "editTitle": "Izmena vanredne situacije",
+    "formHint": "Nacrt nije vidljiv javnosti dok ga ne postavite na „Aktivna“.",
+    "empty": "Nema vanrednih situacija.",
+    "created": "Vanredna situacija je napravljena.",
+    "updated": "Vanredna situacija je izmenjena.",
+    "statusChanged": "Status je promenjen.",
+    "changeStatus": "Promeni status",
+    "statusConfirm": {
+      "title": "Promena statusa",
+      "text": "Promeniti status situacije „{{title}}“ u „{{status}}“? Aktivne situacije su vidljive javnosti.",
+      "confirm": "Promeni status"
+    },
+    "fields": {
+      "title": "Naziv",
+      "slug": "Naziv u adresi",
+      "slugHint": "Koristi se u javnoj adresi (/v/naziv).",
+      "kind": "Vrsta",
+      "status": "Status",
+      "summary": "Kratak opis",
+      "description": "Detaljan opis",
+      "startedAt": "Početak",
+      "lat": "Geografska širina",
+      "lng": "Geografska dužina",
+      "zoom": "Početno zumiranje mape (1–22)"
+    }
+  },
+  "locations": {
+    "create": "Nova lokacija",
+    "createTitle": "Nova lokacija",
+    "editTitle": "Izmena lokacije",
+    "formHint": "Kliknite na mapu ili prevucite oznaku da postavite položaj.",
+    "empty": "Nema lokacija.",
+    "searchPlaceholder": "Naziv, adresa ili grad",
+    "showArchived": "Prikaži arhivirane",
+    "archivedBadge": "Arhivirano",
+    "created": "Lokacija je dodata.",
+    "updated": "Lokacija je izmenjena.",
+    "archived": "Lokacija je arhivirana.",
+    "restored": "Lokacija je vraćena.",
+    "archiveConfirm": {
+      "title": "Arhiviranje lokacije",
+      "text": "Arhivirati lokaciju „{{name}}“? Neće se prikazivati u novim izborima."
+    },
+    "fields": {
+      "name": "Naziv",
+      "kind": "Vrsta",
+      "address": "Adresa",
+      "city": "Grad",
+      "lat": "Geografska širina",
+      "lng": "Geografska dužina",
+      "phone": "Telefon",
+      "email": "E-adresa",
+      "website": "Veb-sajt",
+      "openingHours": "Radno vreme",
+      "description": "Opis",
+      "isPermanent": "Stalna lokacija (nije vezana za jednu situaciju)"
+    }
+  },
+  "sites": {
+    "attachExisting": "Dodaj postojeću lokaciju",
+    "createNew": "Nova lokacija",
+    "attachTitle": "Dodavanje postojeće lokacije",
+    "attachHint": "Pretražite lokacije i izaberite onu koju želite da dodate u ovu situaciju.",
+    "searchLocation": "Pretražite lokacije…",
+    "attach": "Dodaj",
+    "attached": "Lokacija je dodata u situaciju.",
+    "detach": "Ukloni",
+    "detached": "Lokacija je uklonjena iz situacije.",
+    "detachConfirm": {
+      "title": "Uklanjanje lokacije",
+      "text": "Ukloniti „{{name}}“ iz ove situacije? Lokacija ostaje u spisku svih lokacija."
+    },
+    "editTitle": "Izmena lokacije u situaciji",
+    "empty": "Još nema lokacija u ovoj situaciji.",
+    "updated": "Lokacija je izmenjena.",
+    "statusChanged": "Status lokacije je promenjen.",
+    "fields": {
+      "location": "Lokacija",
+      "status": "Status",
+      "occupancy": "Popunjenost / kapacitet",
+      "capacity": "Kapacitet",
+      "openRequests": "Otvorene potrebe",
+      "publicNote": "Javna napomena",
+      "publicNoteHint": "Vidljiva svima na javnom portalu.",
+      "internalNote": "Interna napomena",
+      "internalNoteHint": "Vidljiva samo u panelu."
+    }
+  },
+  "requests": {
+    "create": "Nova potreba",
+    "createTitle": "Nova potreba",
+    "formHint": "Potreba se prikazuje javnosti na stranici lokacije.",
+    "publicHint": "Napomena je javna.",
+    "empty": "Nema potreba za izabrane filtere.",
+    "created": "Potreba je dodata.",
+    "updated": "Potreba je izmenjena.",
+    "statusChanged": "Status potrebe je promenjen.",
+    "progress": "Napredak",
+    "received": "Primljeno: {{received}} {{unit}}",
+    "fulfill": "Ispunjeno",
+    "cancel": "Otkaži",
+    "reopen": "Ponovo otvori",
+    "cancelConfirm": {
+      "title": "Otkazivanje potrebe",
+      "text": "Otkazati potrebu „{{item}}“ za lokaciju „{{site}}“?"
+    },
+    "fields": {
+      "site": "Lokacija",
+      "item": "Artikal",
+      "quantity": "Potrebna količina",
+      "quantityHint": "Ostavite prazno ako je potrebna bilo koja količina.",
+      "priority": "Prioritet",
+      "status": "Status",
+      "note": "Napomena"
+    }
+  },
+  "intake": {
+    "noSites": "Ova situacija nema lokacija. Dodajte lokaciju pre unosa donacija.",
+    "fields": {
+      "site": "Lokacija",
+      "item": "Artikal",
+      "quantity": "Količina",
+      "donor": "Donator (nije obavezno)",
+      "note": "Napomena (nije obavezno)"
+    },
+    "submit": "Zabeleži donaciju",
+    "saved": "Zabeleženo: {{quantity}} {{unit}} – {{item}}",
+    "recent": "Poslednje donacije"
+  },
+  "stock": {
+    "current": "Trenutne zalihe",
+    "empty": "Nema zaliha.",
+    "history": "Istorija kretanja",
+    "noMovements": "Nema zabeleženih kretanja.",
+    "saved": "Kretanje je zabeleženo.",
+    "fields": {
+      "site": "Lokacija",
+      "item": "Artikal",
+      "quantity": "Količina",
+      "when": "Vreme",
+      "kind": "Vrsta",
+      "details": "Detalji",
+      "recipient": "Primalac (nije obavezno)",
+      "note": "Napomena (nije obavezno)"
+    },
+    "distribution": {
+      "action": "Podela",
+      "short": "Podeli",
+      "title": "Podela zaliha",
+      "hint": "Beleži izlaz artikla sa lokacije."
+    },
+    "transfer": {
+      "action": "Prenos",
+      "short": "Prenesi",
+      "title": "Prenos između lokacija",
+      "hint": "Skida zalihe sa jedne lokacije i dodaje ih na drugu.",
+      "from": "Sa lokacije",
+      "to": "Na lokaciju",
+      "done": "Prenos je zabeležen."
+    },
+    "adjustment": {
+      "action": "Korekcija",
+      "title": "Korekcija zaliha",
+      "hint": "Ispravlja stanje posle popisa. Količina može biti i negativna.",
+      "quantityHint": "Na primer 5 ili -3."
+    }
+  },
+  "volunteers": {
+    "create": "Nova potreba za volonterima",
+    "createTitle": "Nova potreba za volonterima",
+    "editTitle": "Izmena potrebe za volonterima",
+    "empty": "Nema potreba za volonterima.",
+    "created": "Potreba za volonterima je dodata.",
+    "updated": "Potreba za volonterima je izmenjena.",
+    "statusChanged": "Status je promenjen.",
+    "noSite": "Bez lokacije",
+    "fields": {
+      "title": "Naslov",
+      "description": "Opis",
+      "site": "Lokacija",
+      "people": "Broj osoba",
+      "skills": "Veštine",
+      "skillsHint": "Odvojite zarezom, na primer: vozač, prva pomoć.",
+      "startsAt": "Početak",
+      "endsAt": "Kraj (nije obavezno)",
+      "contact": "Kontakt",
+      "contactHint": "Javno vidljiv telefon ili e-adresa.",
+      "status": "Status"
+    }
+  },
+  "items": {
+    "create": "Novi artikal",
+    "newTitle": "Novi artikal",
+    "editTitle": "Izmena artikla",
+    "addNew": "Dodaj novi artikal: „{{name}}“",
+    "searchPlaceholder": "Pretražite artikle…",
+    "empty": "Nema artikala.",
+    "showArchived": "Prikaži arhivirane",
+    "archivedBadge": "Arhivirano",
+    "created": "Artikal je dodat.",
+    "updated": "Artikal je izmenjen.",
+    "archived": "Artikal je arhiviran.",
+    "merged": "Artikli su spojeni.",
+    "merge": "Spoji",
+    "mergeTitle": "Spajanje artikala",
+    "mergeHint": "Svi podaci artikla „{{name}}“ prelaze na izabrani artikal, a ovaj se arhivira.",
+    "archiveConfirm": {
+      "title": "Arhiviranje artikla",
+      "text": "Arhivirati artikal „{{name}}“?"
+    },
+    "fields": {
+      "name": "Naziv",
+      "unit": "Jedinica mere",
+      "category": "Kategorija"
     }
   }
 }
