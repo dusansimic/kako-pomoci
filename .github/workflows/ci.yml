@@ -44,7 +44,7 @@ jobs:
           push: false
           # No breaking check until the base branch has protos to compare against.
           breaking: ${{ github.event_name == 'pull_request' && steps.base.outputs.has_module == 'true' }}
-      - uses: golangci/golangci-lint-action@v9
+      - uses: golangci/golangci-lint-action@v10.0.0
         with:
           install-mode: none
           working-directory: backend
